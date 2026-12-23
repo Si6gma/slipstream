@@ -36,6 +36,9 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
   private double waterSprayHeight;
   private double effectSpeedThreshold;
   private double maxSpeed;
+  private double acceleration;
+  private double liftStrength;
+  private boolean serverAuthoritative;
   private boolean particlesEnabled;
   private Set<String> disabledWorlds;
   private final Random random = new Random();
@@ -47,6 +50,9 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
   // Per-player raycast cache avoids a full DDA traversal every tick
   private final Map<UUID, CachedHit> hitCache = new HashMap<>();
 
+  // Latest server side draft estimate per glider, read by the durability listener.
+  private final Map<UUID, Double> draftStrength = new HashMap<>();
+
   public GroundEffectTask(SlipstreamPlugin plugin, ClientFeedback feedback) {
     this.plugin = plugin;
     this.feedback = feedback;
@@ -56,8 +62,11 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
   public void reload() {
     effectHeight = plugin.getConfig().getDouble("effect-height", 20.0);
     waterSprayHeight = plugin.getConfig().getDouble("water-spray-height", 5.0);
-    effectSpeedThreshold = plugin.getConfig().getDouble("effect-speed-threshold", 0.2);
-    maxSpeed = plugin.getConfig().getDouble("max-speed", 3.0);
+    effectSpeedThreshold = plugin.getConfig().getDouble("effect-speed-threshold", 0.3);
+    maxSpeed = plugin.getConfig().getDouble("max-speed", 1.5);
+    acceleration = plugin.getConfig().getDouble("acceleration", 0.005);
+    liftStrength = plugin.getConfig().getDouble("lift-strength", 0.6);
+    serverAuthoritative = plugin.getConfig().getBoolean("server-authoritative", true);
     particlesEnabled = plugin.getConfig().getBoolean("particles-enabled", true);
     disabledWorlds = new HashSet<>(plugin.getConfig().getStringList("disabled-worlds"));
   }
@@ -103,13 +112,49 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
       } else {
         glidingPlayers.remove(id);
         hitCache.remove(id);
+        draftStrength.remove(id);
         endFeedback(id);
       }
     }
   }
 
+  /** Latest draft estimate for this player, 0 when they are not behind anyone. */
+  double draftStrengthFor(UUID id) {
+    Double value = draftStrength.get(id);
+    return value == null ? 0.0 : value;
+  }
+
+  /**
+   * Whether this glider is sitting in another glider's wake, and how squarely. An approximation,
+   * because the server has no wake trails; see {@link DraftEstimate}.
+   */
+  private double estimateDraft(Player player, Vector vel, double hSpeed) {
+    double fx = vel.getX() / hSpeed;
+    double fz = vel.getZ() / hSpeed;
+    double best = 0.0;
+    for (UUID otherId : glidingPlayers) {
+      if (otherId.equals(player.getUniqueId())) continue;
+      Player other = Bukkit.getPlayer(otherId);
+      if (other == null || !other.isOnline() || !other.isGliding()) continue;
+      if (!other.getWorld().equals(player.getWorld())) continue;
+
+      double dx = other.getLocation().getX() - player.getLocation().getX();
+      double dz = other.getLocation().getZ() - player.getLocation().getZ();
+      double distance = Math.sqrt(dx * dx + dz * dz);
+      if (distance <= 0.0 || distance >= DraftEstimate.RANGE) continue;
+
+      Vector otherVel = other.getVelocity();
+      double otherH = Math.sqrt(otherVel.getX() * otherVel.getX() + otherVel.getZ() * otherVel.getZ());
+      if (otherH <= 1.0e-4) continue;
+
+      double alignment = (dx / distance) * fx + (dz / distance) * fz;
+      double agreement = (otherVel.getX() / otherH) * fx + (otherVel.getZ() / otherH) * fz;
+      best = Math.max(best, DraftEstimate.strength(distance, alignment, agreement));
+    }
+    return best;
+  }
+
   private void processPlayer(Player player) {
-    if (!particlesEnabled && !feedback.isActive()) return;
     if (disabledWorlds.contains(player.getWorld().getName()) || player.isUnderWater() || player.isInLava()) {
       endFeedback(player.getUniqueId());
       return;
@@ -122,6 +167,7 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
     }
 
     double hSpeed = Math.sqrt(hSpeedSq);
+    draftStrength.put(player.getUniqueId(), estimateDraft(player, vel, hSpeed));
     Location pos = player.getLocation();
     World world = pos.getWorld();
 
@@ -162,6 +208,14 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
 
     double proximity = GroundEffectMath.proximity(distToSurface, effectHeight);
     double surfaceY = hitLoc.getY();
+
+    // Apply the ground effect here rather than letting the client do it. Moving a player with
+    // setVelocity fires PlayerVelocityEvent, which essentially every anticheat respects, so the
+    // exemption problem largely inverts: the server is the one claiming the speed. It also means
+    // a player with no mod at all gets the effect, which is the whole point.
+    if (serverAuthoritative && hSpeed >= effectSpeedThreshold * maxSpeed) {
+      applyGroundEffect(player, vel, hSpeed, proximity);
+    }
 
     // Normalised travel + right vectors
     double tx = vel.getX() / hSpeed;
@@ -359,6 +413,38 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
     hitCache.clear();
     glidingPlayers.clear();
     feedbackActive.clear();
+  }
+
+  /**
+   * The server half of the ground effect: the same two forces the Fabric client applies, from the
+   * same curves.
+   *
+   * <p>A modded client is sent zeroed acceleration and lift precisely so this cannot double up
+   * with the client's own. See {@code SlipstreamPlugin.sendConfig}.
+   */
+  private void applyGroundEffect(Player player, Vector vel, double hSpeed, double proximity) {
+    if (!player.hasPermission("slipstream.use")) return;
+    double ySpeed = vel.getY();
+    double boost = GroundEffectMath.boostDelta(hSpeed, ySpeed, proximity, acceleration, maxSpeed);
+    double lift =
+        GroundEffectMath.liftForce(
+            ySpeed, -player.getLocation().getPitch(), proximity, liftStrength, hSpeed, maxSpeed);
+    if (boost == 0.0 && lift == 0.0) return;
+
+    Vector next = vel.clone();
+    if (boost != 0.0) {
+      next.setX(vel.getX() + (vel.getX() / hSpeed) * boost);
+      next.setZ(vel.getZ() + (vel.getZ() / hSpeed) * boost);
+      // The curve refuses to accelerate at or above the ceiling, but the composed vector can
+      // still land past it, so clamp rather than trust the inputs.
+      double nextH = Math.sqrt(next.getX() * next.getX() + next.getZ() * next.getZ());
+      if (nextH > maxSpeed && nextH > 1.0e-6) {
+        next.setX(next.getX() * (maxSpeed / nextH));
+        next.setZ(next.getZ() * (maxSpeed / nextH));
+      }
+    }
+    if (lift != 0.0) next.setY(ySpeed + lift);
+    player.setVelocity(next);
   }
 
   private record CachedHit(RayTraceResult result, Vector pos, long tick) {}

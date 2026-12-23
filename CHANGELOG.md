@@ -20,6 +20,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Client only config: `soundsEnabled`, `soundVolume`, `fovKickEnabled`,
   `fovKickStrength`, `clientParticlesOnVanillaServers`,
   `remotePlayerParticles`
+- Camera assist: while drafting, your view eases toward the wake ahead of you,
+  so following a leader through a turn no longer fights you. Yields instantly
+  when you move your own view, and can be switched off locally
+- Each particle role now has its own colour, size and sprite, so your wingtip
+  vortices, a wake you are near, and a wake you are riding all look different
+- Continuous drafting feedback: the wake you are riding draws at full density,
+  particles stream past you scaled by draft strength, and an arc points at the
+  centre line when you are off it
+- Version handshake: the Fabric client reports its protocol on join, and a
+  server can disable effects or refuse entry for a mismatched or too old
+  client. Vanilla players are never affected. Fabric side only for now
+- Drafting: flying in another glider's wake gives a forward boost and a gentle
+  pull toward their line, released by looking away from the wake
+- Wakes are a fading trail of the leader's actual path, so they curve through
+  turns and stay draftable for a few seconds after they pass
+- Drafting can be allowed to exceed the normal speed cap, making overtaking
+  possible. The shipped default keeps the normal cap, so drafting is a way to
+  catch up fast rather than to fly faster than anyone else
+- Drafting chains, and a leader gains a small bonus for flyers in their wake
+- Wake particles and a cue when you enter a slipstream
+- Drafting settings in the config screen, and server pushed drafting physics
 
 ### Fixed
 
@@ -32,13 +53,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   registration
 - Wind rush sound no longer keeps looping from a stale position after a
   portal or death respawn changes dimension
+- The drafting pull no longer overshoots the wake line and springs back. It
+  steers your closing speed rather than shoving your position, so you settle
+  onto the line, and one tick can never carry you across it
 
 ### Changed
 
 - Updated for Minecraft 26.4 (Fabric Loader 0.20.1, Fabric API 0.169.4, Paper API 26.4)
 - Mod now declares support for Minecraft 26.1 through 26.4.1
+- The Paper plugin pushes drafting settings, so a server controls drafting
+  strength rather than each client deciding for itself
+- Camera assist strength is server governed, since a stronger assist holds a
+  wake line better than a weaker one. Clients may still switch it off entirely
+- Drafting defaults retuned after in game testing: much stronger acceleration,
+  the normal speed cap kept, and a firmer camera assist
 - Particle geometry moved out of the mixin into `GroundEffectParticles` behind
   a `ParticleSink`, with unit tests
+- `ServerConfigPayload` carries drafting settings. The client accepts a payload
+  that ends after the original six values, so older Paper plugins keep working
 
 ## [1.0.3] - 2026-09-19
 

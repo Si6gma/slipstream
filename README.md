@@ -27,6 +27,13 @@ should: building speed, holding altitude, and kicking up whatever's below you.
 - **FOV kick** a subtle widening as ground effect speed builds. Respects the
   vanilla FOV Effects accessibility slider.
 - **Config screen** via Mod Menu and Cloth Config (both optional).
+- **Camera assist** while drafting, your view eases toward the wake ahead of
+  you, so following someone through a turn works without constant correction.
+  Move your own view and it yields immediately.
+- **Drafting** fly into another glider's wake and you gain speed and get drawn
+  gently onto their line, enough to hold formation without ever losing your own
+  steering. Look away and the pull releases instantly. Wakes fade over a few
+  seconds, so you can still catch a line someone flew a moment ago.
 
 ---
 
@@ -48,6 +55,12 @@ particles and sounds (rendered locally, for you and any other gliders you can
 see), but no boost, no lift, and no FOV kick. Nothing that could look like a
 speed hack ever runs without the server's say so.
 
+A server running Slipstream also decides which versions may use it. Your client
+reports the network protocol it speaks when you join, and a server can either
+ignore a mismatch, let you play with the effects switched off, or refuse the
+connection. The default is to switch the effects off rather than turn anyone
+away. Players without the mod at all are never affected by this.
+
 ---
 
 ## Installation
@@ -68,32 +81,51 @@ boost.
 
 All values are tunable. On Fabric, the config lives at
 `.minecraft/config/slipstream.json`. On Paper, it's
-`plugins/slipstream/config.yml`. Run `/slipstream reload` to push updated values
-to all online players live.
+`plugins/slipstream/config.yml`.
 
-| Option             | Default | Notes                                                     |
-| ------------------ | ------- | --------------------------------------------------------- |
-| Effect height      | `20.0`  | Blocks above surface where the effect starts              |
-| Acceleration       | `0.005` | Speed gained per tick at maximum proximity                |
-| Max speed          | `1.5`   | Hard ceiling in blocks/tick (vanilla firework peaks ~1.5) |
-| Water spray height | `5.0`   | How close to water before spray kicks in                  |
-| Lift strength      | `0.6`   | Upward force when skimming level                          |
-| Particles enabled  | `true`  | Set to `false` to disable all ground effect particles     |
-| Sounds enabled     | `true`  | Wind, wake, and skim sounds (client only)                 |
-| Sound volume       | `1.0`   | 0 to 2, multiplies all Slipstream sounds (client only)   |
-| FOV kick enabled   | `true`  | Widen FOV with ground effect speed (client only)          |
-| FOV kick strength  | `0.1`   | 0 to 0.5, fraction of FOV added at max effect (client)    |
-| Particles on vanilla servers | `true` | Render particles locally when the server lacks the mod |
-| Remote player particles | `true` | Particles and sounds for other gliders you can see  |
+On Paper, `/slipstream reload` pushes updated values to all online players live.
+Fabric has no reload command: edit the config in game through Mod Menu, where
+changes apply immediately, or restart. The only Fabric command is
+`/slipstream debug`, a client side overlay for diagnosing a server that is not
+granting effects.
 
-The Paper plugin also has `override-clients` (default `true`) to push server
-values to connecting clients, and `disabled-worlds` to opt specific worlds out
-entirely.
+### In game
 
-Client only options are never overridden by a server. With
-[Mod Menu](https://modrinth.com/mod/modmenu) and
-[Cloth Config](https://modrinth.com/mod/cloth-config) installed, every option
-is editable in game under Mods > Slipstream.
+With [Mod Menu](https://modrinth.com/mod/modmenu) and
+[Cloth Config](https://modrinth.com/mod/cloth-config), these are editable under
+Mods > Slipstream. They are the presentation choices and the two switches a
+player actually flips, and no server can override any of them.
+
+| Option                       | Default | Notes                                              |
+| ---------------------------- | ------- | -------------------------------------------------- |
+| Drafting                     | `true`  | Ride other players' wakes                          |
+| Camera assist                | `true`  | Ease your view toward the wake. Always yours to refuse |
+| Wake particles               | `true`  | Draw other players' wakes                          |
+| Particles enabled            | `true`  | All ground effect particles                        |
+| Particles on vanilla servers | `true`  | Render locally when the server lacks the mod       |
+| Remote player particles      | `true`  | Effects for other gliders you can see              |
+| FOV kick enabled             | `true`  | Widen FOV with ground effect speed                 |
+| FOV kick strength            | `0.1`   | 0 to 0.5, fraction of FOV added at max effect      |
+| Sounds enabled               | `true`  | Wind, wake and skim sounds                         |
+| Sound volume                 | `1.0`   | 0 to 2, multiplies all Slipstream sounds           |
+
+### File only
+
+Everything else is tuning rather than preference, and lives only in the config
+file. On a server that runs Slipstream these are pushed by the server anyway, so
+a GUI field for them would do nothing and read as broken.
+
+Physics: effect height, acceleration, max speed, lift strength, speed threshold,
+water spray height.
+
+Drafting: draft acceleration, draft speed multiplier, pull strength, pull release
+angle, camera assist strength, wake base radius, wake spread rate, wake lifetime,
+wake sample interval, leader bonus per drafter and its cap.
+
+Server side: version enforcement (`off`, `disable` or `kick`) and handshake
+timeout. The Paper plugin adds `override-clients` and `disabled-worlds`, and the
+`slipstream.use` permission node described in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ---
 
@@ -113,6 +145,10 @@ Both jars are collected in `dist/`:
 ---
 
 ## Compatibility
+
+Running an anticheat, or wondering why the boost does nothing on your server?
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the `slipstream.use`
+permission node and exemption recipes for Grim, NCP, Vulcan and Matrix.
 
 - Minecraft 26.1 through 26.4
 - Fabric Loader ≥ 0.20.1 · Fabric API ≥ 0.145.4

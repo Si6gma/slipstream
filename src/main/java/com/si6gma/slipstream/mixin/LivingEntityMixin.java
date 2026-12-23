@@ -1,12 +1,20 @@
 package com.si6gma.slipstream.mixin;
 
+import com.si6gma.slipstream.EmissionBudget;
 import com.si6gma.slipstream.GroundEffectMath;
 import com.si6gma.slipstream.GroundEffectParticles;
 import com.si6gma.slipstream.GroundEffectSample;
 import com.si6gma.slipstream.GroundEffectSampler;
 import com.si6gma.slipstream.LocalGroundEffectState;
+import com.si6gma.slipstream.MixinHealth;
 import com.si6gma.slipstream.ServerParticleSink;
 import com.si6gma.slipstream.SlipstreamConfig;
+import com.si6gma.slipstream.draft.DraftQuery;
+import com.si6gma.slipstream.draft.DraftScan;
+import com.si6gma.slipstream.draft.DraftingMath;
+import com.si6gma.slipstream.draft.WakeTracker;
+import com.si6gma.slipstream.draft.WakeTrackers;
+import com.si6gma.slipstream.draft.WakeTrail;
 import com.si6gma.slipstream.network.ServerConfigOverride;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
@@ -38,6 +46,9 @@ public class LivingEntityMixin implements GroundEffectSampler {
   // same tick; without this the shared raycast cache would age twice per tick and refresh early.
   @Unique private GroundEffectSample ege$sample;
   @Unique private int ege$sampleTick = -1;
+
+  /** Only leaders within this many blocks are considered, squared for a cheap comparison. */
+  @Unique private static final double EGE$DRAFT_RANGE_SQ = 64.0 * 64.0;
 
   @Override
   public GroundEffectSample slipstream$sample(SlipstreamConfig cfg) {
@@ -109,6 +120,94 @@ public class LivingEntityMixin implements GroundEffectSampler {
         right);
   }
 
+  /**
+   * Applies the strongest available draft to the local player: a forward boost along their own
+   * heading, a pull toward the wake centreline, and a small bonus for leading others.
+   */
+  @Unique
+  private Vec3 ege$applyDrafting(
+      Player player, Vec3 velocity, SlipstreamConfig cfg, double groundProximity) {
+    WakeTracker tracker = WakeTrackers.client();
+    Vec3 pos = player.position();
+    int now = player.tickCount;
+
+    double hSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+    if (hSpeed < 1.0e-4) return velocity;
+    Vec3 heading = new Vec3(velocity.x / hSpeed, 0, velocity.z / hSpeed);
+
+    // Shared with the client visuals so the wake drawn as ridden is always the wake being
+    // boosted. Running two searches over different candidate sets let them disagree.
+    DraftScan.Target target =
+        DraftScan.strongest(
+            player.level().players(), player, pos, tracker, now, EGE$DRAFT_RANGE_SQ, cfg);
+    DraftQuery best = target == null ? null : target.query();
+
+    int drafterCount = 0;
+    WakeTrail myTrail = tracker.trailFor(player.getUUID());
+    for (Player other : player.level().players()) {
+      if (other == player) continue;
+      if (other.position().distanceToSqr(pos) > EGE$DRAFT_RANGE_SQ) continue;
+      // Anyone sitting in my own wake earns me the leader bonus.
+      if (other.isFallFlying()
+          && DraftingMath.nearest(myTrail, other.position(), now, cfg) != null) {
+        drafterCount++;
+      }
+    }
+
+    Vec3 result = velocity;
+
+    if (best != null) {
+      double boost = DraftingMath.boostDelta(hSpeed, best.strength(), best.boost(), cfg);
+      if (boost > 0.0) result = result.add(heading.scale(boost));
+
+      double divergence = ege$lookDivergenceDeg(player, best.wakeHeading());
+      // How fast we are already closing on the centre line. Feeding this back is what turns the
+      // pull into a damped approach instead of a spring that overshoots and rubber bands.
+      double closingSpeed = result.dot(best.toCentre());
+      double pull =
+          DraftingMath.pullForce(
+              best.lateralOffset(), closingSpeed, divergence, best.strength(), cfg);
+      if (pull != 0.0 && best.toCentre().lengthSqr() > 0.0) {
+        Vec3 step = best.toCentre().scale(pull);
+        // Near a surface the ground effect owns the vertical axis, so the two never fight for it.
+        double verticalShare = 1.0 - Math.max(0.0, Math.min(1.0, groundProximity));
+        result = result.add(step.x, step.y * verticalShare, step.z);
+      }
+    }
+
+    double bonus = DraftingMath.leaderBonus(drafterCount, cfg);
+    if (bonus > 0.0) {
+      double currentHSpeed = Math.sqrt(result.x * result.x + result.z * result.z);
+      if (currentHSpeed < cfg.maxSpeedBlocksPerTick) {
+        // A leader keeps the normal ceiling; only an actual drafter gets the raised one.
+        double room = cfg.maxSpeedBlocksPerTick - currentHSpeed;
+        result = result.add(heading.scale(Math.min(bonus, room)));
+      }
+    }
+
+    // The pull can point partly forward when the nearest wake point is ahead of the follower, so
+    // the composed velocity is clamped here. Without this the pull bypasses the ceiling a server
+    // configured through draftSpeedMultiplier.
+    double finalHSpeed = Math.sqrt(result.x * result.x + result.z * result.z);
+    double cap = DraftingMath.draftCap(cfg);
+    if (finalHSpeed > cap && finalHSpeed > 1.0e-6) {
+      double scale = cap / finalHSpeed;
+      result = new Vec3(result.x * scale, result.y, result.z * scale);
+    }
+
+    return result;
+  }
+
+  /** Absolute angle in degrees between the player's horizontal look and the wake heading. */
+  @Unique
+  private double ege$lookDivergenceDeg(Player player, Vec3 wakeHeading) {
+    Vec3 look = player.getLookAngle();
+    double lookLen = Math.sqrt(look.x * look.x + look.z * look.z);
+    if (lookLen < 1.0e-4) return 180.0;
+    double dot = (look.x * wakeHeading.x + look.z * wakeHeading.z) / lookLen;
+    return Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot))));
+  }
+
   @Inject(method = "travel", at = @At("TAIL"))
   private void applyGroundEffect(Vec3 travelVector, CallbackInfo ci) {
     LivingEntity self = (LivingEntity) (Object) this;
@@ -118,10 +217,24 @@ public class LivingEntityMixin implements GroundEffectSampler {
     SlipstreamConfig cfg = ServerConfigOverride.get();
     boolean isLocalPlayer =
         self.level().isClientSide() && self instanceof Player player && player.isLocalPlayer();
+    // Proof this injection is still running. Another movement mod cancelling travel at HEAD would
+    // stop it silently, and particles come from elsewhere, so wakes would keep appearing with no
+    // force behind them. See MixinHealth.
+    if (isLocalPlayer) MixinHealth.beat(self.tickCount);
 
     GroundEffectSample sample = slipstream$sample(cfg);
     if (sample == null) {
-      if (isLocalPlayer) LocalGroundEffectState.clear();
+      if (isLocalPlayer) {
+        LocalGroundEffectState.clear();
+        // Drafting does not need a surface below. Away from the ground there is no ground effect
+        // lift to yield to, so the pull keeps its full vertical component (proximity zero).
+        Player player = (Player) (Object) this;
+        if (ServerConfigOverride.isBoostAllowed() && cfg.draftingEnabled) {
+          Vec3 current = self.getDeltaMovement();
+          Vec3 drafted = ege$applyDrafting(player, current, cfg, 0.0);
+          if (drafted != current) player.setDeltaMovement(drafted);
+        }
+      }
       return;
     }
 
@@ -141,7 +254,8 @@ public class LivingEntityMixin implements GroundEffectSampler {
       LocalGroundEffectState.set(
           proximity,
           GroundEffectMath.speedRatio(hSpeed, cfg.maxSpeedBlocksPerTick),
-          sample.isWater());
+          sample.isWater(),
+          sample.distToSurface());
 
       if (ServerConfigOverride.isBoostAllowed()) {
         Vec3 result = velocity;
@@ -181,11 +295,22 @@ public class LivingEntityMixin implements GroundEffectSampler {
                   cfg.maxSpeedBlocksPerTick);
           if (lift != 0.0) result = result.add(0, lift, 0);
         }
+        if (cfg.draftingEnabled) {
+          result = ege$applyDrafting(player, result, cfg, proximity);
+        }
         if (result != velocity) player.setDeltaMovement(result);
       }
 
     } else {
       if (!(self instanceof ServerPlayer player)) return;
+      // Every particle here is broadcast to every tracking player, so a crowd multiplies twice
+      // over. Thin all gliders equally rather than cutting an arbitrary subset: the server has no
+      // one viewer to rank by, and dropping a changing subset would make wakes flicker.
+      int gliders = 0;
+      for (Player other : player.level().players()) {
+        if (other.isFallFlying()) gliders++;
+      }
+      if (player.getRandom().nextDouble() >= EmissionBudget.fairShare(gliders)) return;
       GroundEffectParticles.emit(
           sample,
           cfg,

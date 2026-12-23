@@ -32,6 +32,30 @@ max-speed: 1.5
 # Set to false to disable all ground effect particles server-wide.
 particles-enabled: true
 
+# Apply the ground effect on the server with setVelocity rather than letting the
+# client do it.
+#
+# Two reasons to leave this on. A server set velocity fires PlayerVelocityEvent,
+# which essentially every anticheat respects, so the speed is the server's claim
+# rather than an unexplained client one. And it works for players with no mod
+# installed at all, which is the only way most of your players will ever see it.
+#
+# The cost is a round trip: the client no longer predicts the boost itself, so
+# at high latency it can feel less immediate. Turn this off to go back to the
+# client applying it, in which case exempt your players from anticheat instead.
+# Drafting is client applied either way; only the ground effect moves.
+server-authoritative: true
+
+# Drafting wears your elytra out more slowly, scaled by how squarely you are
+# sitting in someone's wake. Gives the mechanic a payoff on a survival server
+# where nobody is racing anybody.
+#
+# The server works out whether you are drafting from player positions, rather
+# than trusting the client to report it. A client that could report its own
+# draft strength would simply always claim a perfect one. Capped at 75 percent,
+# so an elytra never becomes immortal.
+drafting-saves-durability: true
+
 # Blocks above water where spray particles appear.
 water-spray-height: 5.0
 
@@ -44,6 +68,118 @@ lift-strength: 0.6
 # even when the player decelerates slightly by leveling out, but high enough
 # that it won't trigger at near-standstill glide speeds.
 effect-speed-threshold: 0.3
+
+# ---------------------------------------------------------------------------
+# Drafting
+#
+# Flying in another glider's wake gives you a forward boost and a gentle pull
+# toward the centre of their wake, so you semi follow their line without losing
+# your own steering. The pull releases the moment you look away from the wake.
+#
+# Every glider leaves a trail of where they have been, which fades over a few
+# seconds. Your draft strength is strongest at the centre of a fresh wake and
+# falls off both as you drift sideways out of it and as the wake ages.
+#
+# These are pushed to clients like the values above, so the server decides how
+# strong drafting is rather than each player deciding for themselves.
+# ---------------------------------------------------------------------------
+
+# Master switch. Set to false to turn drafting off server-wide while leaving
+# the ground effect untouched.
+drafting-enabled: true
+
+# Speed added per tick at the dead centre of a fresh wake, in blocks/tick.
+# Far stronger than the ground effect's acceleration above (0.005), so the
+# ceiling is reached in roughly a third of a second. Drafting is therefore a
+# way to catch up fast rather than a slow build; lower this toward 0.01 if you
+# would rather it took a few seconds to come on.
+draft-acceleration: 0.08
+
+# Speed ceiling while drafting, as a multiple of max-speed. The default of 1.0
+# means a drafter accelerates hard up to the same cap as everyone else but can
+# never pass the leader on draft alone. Raise it to allow overtaking: at 1.15 a
+# drafting player tops out 15% above the normal cap. Values below 1.0 are
+# ignored; drafting is never slower than the normal cap.
+draft-speed-multiplier: 1.0
+
+# How hard you are drawn toward the centre line of the wake, as the fraction of
+# your sideways offset corrected each tick. 0.25 closes most of the gap over
+# about half a second. Raise it for a stronger groove, lower it for a looser
+# one, 0.0 to keep the speed boost but remove the pull entirely.
+draft-pull-strength: 0.25
+
+# How far you can look away from the wake's direction before the pull lets go,
+# in degrees. Below this the pull fades smoothly as you turn away; at or beyond
+# it there is no pull at all, so looking where you want to go always wins.
+draft-release-angle: 35.0
+
+# Half width of a brand new wake, in blocks. Inside this distance of the centre
+# line you are drafting; outside it you are not.
+wake-base-radius: 1.5
+
+# Extra half width a wake gains per second as it ages, in blocks. A wake
+# spreads as it drifts, so an old one is wide but weak rather than narrow and
+# strong. Set to 0.0 for wakes that stay a constant width.
+wake-spread-rate: 1.2
+
+# How long a wake stays draftable, in ticks (20 ticks = 1 second). At 60 you
+# can still catch a line someone flew three seconds ago. Strength fades
+# linearly to nothing across this time.
+wake-lifetime-ticks: 60
+
+# How often each glider's position is recorded into their wake, in ticks.
+# At 2 that is ten samples a second. Lower is smoother through tight turns and
+# slightly more work per tick; higher is cheaper and coarser.
+wake-sample-interval-ticks: 2
+
+# Speed the leader gains for each player sitting in their wake, as a fraction
+# of draft-acceleration. Real aerodynamics: a trailing body reduces the
+# leader's drag. Deliberately small so leading never beats drafting, and the
+# leader is always held to the normal max-speed rather than the raised one.
+draft-leader-bonus-per-drafter: 0.15
+
+# Most drafters that count toward the leader bonus, so a large group cannot
+# push whoever is in front absurdly fast.
+draft-leader-bonus-max-drafters: 3
+
+# While drafting, your view is eased toward the wake ahead of you. Without this,
+# following a leader through a turn fights you: the wake direction changes, your
+# aim lags behind, and the pull releases even though you never meant to leave.
+# The server decides this for everyone, since a player with a stronger assist
+# holds a wake line better than one without.
+draft-camera-assist: true
+
+# How hard the view is eased, from 0.0 to 0.5. Scales with draft strength, so a
+# weak draft barely nudges you. 0.0 disables the assist while leaving drafting
+# itself untouched. The default sits at the maximum, which follows a turning
+# leader closely; lower it toward 0.15 if it feels like the game is flying for
+# you rather than helping you.
+draft-camera-assist-strength: 0.5
+
+# ---------------------------------------------------------------------------
+# Version handshake
+#
+# A joining Fabric client reports its protocol version once, on join. A client
+# whose protocol does not match this server's is either left alone with no
+# effects or refused entry, depending on version-enforcement below. A vanilla
+# client (no mod at all) is never touched under any setting.
+# ---------------------------------------------------------------------------
+
+# What to do about a client whose protocol does not match this server's, or
+# one that never reports a protocol at all (an old release that predates this
+# check). One of:
+#   off     - send the config payload anyway, exactly like before this feature.
+#   disable - withhold the payload and tell the player why. They keep playing
+#             with Slipstream doing nothing for them. The default.
+#   kick    - disconnect the player with a message naming the required
+#             protocol.
+# An unrecognised value falls back to disable and logs a warning.
+version-enforcement: disable
+
+# How long, in ticks (20 ticks = 1 second), a listening client has to report
+# its protocol before it is treated as too old to have ever sent one. Three
+# seconds is comfortably longer than a hello needs to arrive.
+handshake-timeout-ticks: 60
 
 #
 # Lunar Client integration (optional)
