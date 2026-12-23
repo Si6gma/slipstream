@@ -105,8 +105,10 @@ cd slipstream
 ./gradlew build
 ```
 
-- Fabric mod → `build/libs/slipstream-<version>.jar`
-- Paper plugin → `paper-plugin/build/libs/slipstream-paper-<version>.jar`
+Both jars are collected in `dist/`:
+
+- Fabric mod → `dist/slipstream-<version>.jar`
+- Paper plugin → `dist/slipstream-paper-<version>.jar`
 
 ---
 

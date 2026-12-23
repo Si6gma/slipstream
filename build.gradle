@@ -79,6 +79,17 @@ jar {
 	}
 }
 
+// Gather the installable Fabric and Paper jars in one place: <repo>/dist
+def collectJars = tasks.register("collectJars", Sync) {
+	from tasks.named("jar")
+	from project(":paper-plugin").tasks.named("jar")
+	into layout.projectDirectory.dir("dist")
+}
+
+tasks.named("build") {
+	finalizedBy collectJars
+}
+
 publishing {
 	publications {
 		create("mavenJava", MavenPublication) {
