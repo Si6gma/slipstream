@@ -113,15 +113,20 @@ public final class ClientFeelHandler {
       if (p.tickCount % 4 != 0) return;
       float volume = (float) GroundEffectMath.skimVolume(s.proximity(), cfg.soundVolume);
       float pitch = 0.8f + RANDOM.nextFloat() * 0.2f;
-      level.playLocalSound(
-          pos.x,
-          s.surfaceY(),
-          pos.z,
-          s.surfaceBlock().getSoundType().getStepSound(),
-          SoundSource.BLOCKS,
-          volume,
-          pitch,
-          false);
+      s.surfaceBlock()
+          .getSounds(level)
+          .stepSound()
+          .ifPresent(
+              step ->
+                  level.playLocalSound(
+                      pos.x,
+                      s.surfaceY(),
+                      pos.z,
+                      step.value(),
+                      SoundSource.BLOCKS,
+                      volume,
+                      pitch,
+                      false));
     }
   }
 

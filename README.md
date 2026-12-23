@@ -112,10 +112,10 @@ cd slipstream
 
 ## Compatibility
 
-- Minecraft 26.1 through 26.3
-- Fabric Loader ≥ 0.19.5 · Fabric API ≥ 0.145.4
+- Minecraft 26.1 through 26.4
+- Fabric Loader ≥ 0.20.1 · Fabric API ≥ 0.145.4
 - Java ≥ 25
-- Paper API 26.3 (plugin only)
+- Paper API 26.4 (plugin only)
 
 ---
 

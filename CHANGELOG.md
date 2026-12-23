@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Updated for Minecraft 26.4 (Fabric Loader 0.20.1, Fabric API 0.169.4, Paper API 26.4)
+- Mod now declares support for Minecraft 26.1 through 26.4.1
 - Particle geometry moved out of the mixin into `GroundEffectParticles` behind
   a `ParticleSink`, with unit tests
 
