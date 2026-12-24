@@ -23,10 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Camera assist: while drafting, your view eases toward the wake ahead of you,
   so following a leader through a turn no longer fights you. Yields instantly
   when you move your own view, and can be switched off locally
-- Each particle role now has its own size and sprite, so your wingtip trails, a wake you are near, and a wake you are riding all look different
-- Continuous drafting feedback: the wake you are riding draws at full density,
-  particles stream past you scaled by draft strength, and an arc points at the
-  centre line when you are off it
+- Drafting feedback: a little wind streams past you scaled by draft strength, and
+  points at the centre line when you are off it
 - Version handshake: the Fabric client reports its protocol on join, and a
   server can disable effects or refuse entry for a mismatched or too old
   client. Vanilla players are never affected. Fabric side only for now
@@ -68,6 +66,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   wake line better than a weaker one. Clients may still switch it off entirely
 - Drafting defaults retuned after in game testing: much stronger acceleration,
   the normal speed cap kept, and a firmer camera assist
+- One pair of trails per glider, the same for you and everyone else. It replaces
+  the separate wing trails, wake spirals and hoops, and marks the wake others can
+  ride. Fewer wind lines too. Turning off other players' particles hides theirs
 - Redrawn particles in the style of vanilla's: hard pixels in a few flat neutral
   shades that break apart instead of fading. No glow and no colour per player.
   Water takes the biome's colour, dust the ground's, and grass kicks up dirt

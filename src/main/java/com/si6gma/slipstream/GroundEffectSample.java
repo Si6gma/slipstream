@@ -12,7 +12,6 @@ import net.minecraft.world.phys.Vec3;
  * @param surfaceY the y coordinate of the raycast hit
  * @param isWater whether the surface block's fluid is water
  * @param hSpeed horizontal speed in blocks per tick
- * @param vSpeed vertical speed in blocks per tick, positive when climbing
  * @param travelDir unit horizontal velocity
  * @param right travelDir rotated 90 degrees clockwise when viewed from above
  */
@@ -23,6 +22,5 @@ public record GroundEffectSample(
     double surfaceY,
     boolean isWater,
     double hSpeed,
-    double vSpeed,
     Vec3 travelDir,
     Vec3 right) {}

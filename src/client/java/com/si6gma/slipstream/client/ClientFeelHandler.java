@@ -148,7 +148,8 @@ public final class ClientFeelHandler {
       // blocks. The heading is derived from the recorded positions instead.
       Vec3 v = p.getDeltaMovement();
       double wakeSpeed = Math.sqrt(v.x * v.x + v.z * v.z);
-      if (wakeSpeed >= cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick) {
+      boolean leavesWake = wakeSpeed >= cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick;
+      if (leavesWake) {
         WakeTrackers.client()
             .record(
                 p.getUUID(),
@@ -164,6 +165,10 @@ public final class ClientFeelHandler {
       boolean remote = p != local;
       if (remote && !cfg.remotePlayerParticles) continue;
 
+      if (leavesWake && localParticles && cfg.draftParticlesEnabled) {
+        DraftVisuals.drawTrails(p, cfg.wakeLifetimeTicks);
+      }
+
       GroundEffectSample s = ((GroundEffectSampler) p).slipstream$sample(cfg);
       if (s == null) continue;
       Vec3 pos = p.position();
@@ -176,8 +181,8 @@ public final class ClientFeelHandler {
       if (sink != null && RANDOM.nextDouble() < EmissionBudget.viewerShare(rank)) {
         boolean firstPerson = client.options.getCameraType().isFirstPerson();
         Vec3 surfacePos = remote ? pos : inView(level, s, pos, firstPerson);
-        GroundEffectParticles.emit(s, cfg, p.tickCount, RANDOM, pos, surfacePos, sink);
-        if (!remote && firstPerson && s.hSpeed() >= cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick) {
+        GroundEffectParticles.emit(s, cfg, p.tickCount, RANDOM, surfacePos, sink);
+        if (!remote && firstPerson && leavesWake) {
           DraftVisuals.drawSkimWind(level, local, s.proximity());
         }
       }
@@ -208,10 +213,8 @@ public final class ClientFeelHandler {
         drafting ? leaderName(level, draftedLeader) : null);
     boolean worthAnnouncing = drafting && draftedQuery.strength() > DRAFT_ENTRY_THRESHOLD;
 
-    if (cfg.particlesEnabled && cfg.draftParticlesEnabled) {
-      DraftVisuals.drawWakes(
-          level, cfg, WakeTrackers.client(), local.tickCount, draftedLeader, local.getUUID());
-      if (drafting) DraftVisuals.drawDraftStrength(level, local, draftedQuery);
+    if (drafting && cfg.particlesEnabled && cfg.draftParticlesEnabled) {
+      DraftVisuals.drawDraftStrength(level, local, draftedQuery);
     }
 
     if (drafting) {

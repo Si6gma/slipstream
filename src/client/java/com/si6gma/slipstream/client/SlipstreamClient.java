@@ -4,6 +4,7 @@ import com.si6gma.slipstream.ModParticles;
 import com.si6gma.slipstream.Slipstream;
 import com.si6gma.slipstream.client.particle.AirflowParticle;
 import com.si6gma.slipstream.client.particle.AirflowStyle;
+import com.si6gma.slipstream.client.particle.TrailParticle;
 import com.si6gma.slipstream.network.HelloPayload;
 import com.si6gma.slipstream.network.ServerConfigOverride;
 import com.si6gma.slipstream.network.ServerConfigPayload;
@@ -22,10 +23,9 @@ public class SlipstreamClient implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    registerParticle(ModParticles.wingVortex(), AirflowStyle.WING_TRAIL);
-    registerParticle(ModParticles.wakeTrail(), AirflowStyle.WAKE_TRAIL);
+    ParticleProviderRegistry.getInstance()
+        .register(ModParticles.wakeTrail(), TrailParticle.Factory::new);
     registerParticle(ModParticles.draftActive(), AirflowStyle.GUST_LINE);
-    registerParticle(ModParticles.wakeRing(), AirflowStyle.WAKE_RING);
     registerParticle(ModParticles.waterSpray(), AirflowStyle.WATER_SPRAY);
     registerParticle(ModParticles.waterRipple(), AirflowStyle.WATER_RIPPLE);
     registerParticle(ModParticles.sprayMist(), AirflowStyle.SPRAY_MIST);

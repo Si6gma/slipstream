@@ -8,24 +8,14 @@ import net.minecraft.resources.Identifier;
 
 public class ModParticles {
 
-  private static SimpleParticleType WING_VORTEX;
   private static SimpleParticleType WAKE_TRAIL;
   private static SimpleParticleType DRAFT_ACTIVE;
-  private static SimpleParticleType WAKE_RING;
   private static SimpleParticleType WATER_SPRAY;
   private static SimpleParticleType WATER_RIPPLE;
   private static SimpleParticleType SPRAY_MIST;
   private static SimpleParticleType SURFACE_DUST;
 
-  /**
-   * One length of wingtip trail during ground effect. The velocity arguments are the
-   * glider's own velocity: they set the trail's direction and length rather than moving it.
-   */
-  public static SimpleParticleType wingVortex() {
-    return WING_VORTEX;
-  }
-
-  /** One length of another glider's wake. The velocity arguments are the segment it covers. */
+  /** One length of the trail off a glider's wingtip, which is also the wake others can ride. */
   public static SimpleParticleType wakeTrail() {
     return WAKE_TRAIL;
   }
@@ -33,11 +23,6 @@ public class ModParticles {
   /** A speed line streaming past while you draft. */
   public static SimpleParticleType draftActive() {
     return DRAFT_ACTIVE;
-  }
-
-  /** A hoop around the wake you are riding. The velocity arguments are the axis it faces along. */
-  public static SimpleParticleType wakeRing() {
-    return WAKE_RING;
   }
 
   /** A droplet thrown up from the water, which arcs and falls back. */
@@ -61,10 +46,8 @@ public class ModParticles {
   }
 
   public static void register() {
-    WING_VORTEX = register("wing_vortex");
     WAKE_TRAIL = register("wake_trail");
     DRAFT_ACTIVE = register("draft_active");
-    WAKE_RING = register("wake_ring");
     WATER_SPRAY = register("water_spray");
     WATER_RIPPLE = register("water_ripple");
     SPRAY_MIST = register("spray_mist");

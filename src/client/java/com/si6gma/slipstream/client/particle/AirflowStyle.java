@@ -6,7 +6,7 @@ package com.si6gma.slipstream.client.particle;
  * @param facing which way the quad points
  * @param sprites whether the sprites are frames to play through or variants to pick from
  * @param tint where its colour comes from
- * @param startSize half width in blocks at birth, or per block of spawn velocity for trails
+ * @param startSize half width in blocks at birth
  * @param endSize the same at death
  * @param life shortest lifetime in ticks
  * @param lifeSpread extra lifetime added at random, at least 1
@@ -34,10 +34,6 @@ public record AirflowStyle(
     CAMERA,
     /** Stretched along the velocity. */
     ALONG,
-    /** Stretched along the spawn velocity, and sized by how long that velocity is. */
-    TRAIL,
-    /** Square on to the spawn velocity, like a hoop you fly through. */
-    ACROSS,
     /** Lying on the surface, square to the block grid. */
     FLAT
   }
@@ -57,25 +53,10 @@ public record AirflowStyle(
     GROUND
   }
 
-  /** Off your wingtips. One is emitted every tick, so half a tick each way lays them end to end. */
-  public static final AirflowStyle WING_TRAIL =
-      new AirflowStyle(
-          Facing.TRAIL, Sprites.FRAMES, Tint.NONE, 0.5f, 0.5f, 14, 5, 0.0f, 0.0f, 1.0f, false);
-
-  /** Someone else's wake. The lifetime is set per wake by DraftVisuals. */
-  public static final AirflowStyle WAKE_TRAIL =
-      new AirflowStyle(
-          Facing.TRAIL, Sprites.FRAMES, Tint.NONE, 0.5f, 0.5f, 60, 1, 0.0f, 0.0f, 1.0f, false);
-
   /** Air rushing past. */
   public static final AirflowStyle GUST_LINE =
       new AirflowStyle(
           Facing.ALONG, Sprites.FRAMES, Tint.NONE, 0.7f, 0.7f, 6, 4, 1.0f, 0.0f, 0.98f, true);
-
-  /** Hoops around the wake you are riding. */
-  public static final AirflowStyle WAKE_RING =
-      new AirflowStyle(
-          Facing.ACROSS, Sprites.FRAMES, Tint.NONE, 1.2f, 1.6f, 11, 3, 0.0f, 0.0f, 1.0f, true);
 
   /** Droplets off the water. */
   public static final AirflowStyle WATER_SPRAY =

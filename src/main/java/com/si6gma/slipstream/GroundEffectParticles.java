@@ -8,17 +8,6 @@ import net.minecraft.world.phys.Vec3;
 /** Ground effect particle geometry. The sink decides where particles go. */
 public final class GroundEffectParticles {
 
-  /** Blocks from the player's centre to each wingtip, out and up. */
-  private static final double WING_OFFSET = 0.85;
-
-  private static final double WING_HEIGHT = 0.6;
-
-  /**
-   * How far back the middle of a one tick length of trail sits. Particles appear a tick after they
-   * are added, so trailing by the full half length would leave a gap behind the wings.
-   */
-  private static final double TRAIL_MIDDLE_TICKS = 0.25;
-
   /** Just clear of the surface, so foam does not flicker against the water. */
   private static final double RIPPLE_LIFT = 0.03;
 
@@ -27,8 +16,7 @@ public final class GroundEffectParticles {
   /**
    * Emits one tick's worth for one glider.
    *
-   * @param pos the glider, which the wing trails come off
-   * @param surfacePos where to kick up spray and dust, normally the same place
+   * @param pos where to kick up spray and dust, normally the glider
    */
   public static void emit(
       GroundEffectSample s,
@@ -36,7 +24,6 @@ public final class GroundEffectParticles {
       int tick,
       RandomSource random,
       Vec3 pos,
-      Vec3 surfacePos,
       ParticleSink sink) {
     if (!cfg.particlesEnabled) return;
 
@@ -47,13 +34,6 @@ public final class GroundEffectParticles {
     boolean isWater = s.isWater();
     Vec3 travelDir = s.travelDir();
     Vec3 right = s.right();
-    double speedGate = cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick;
-
-    if (hSpeed >= speedGate) {
-      Vec3 velocity = travelDir.scale(hSpeed).add(0.0, s.vSpeed(), 0.0);
-      emitWingTrail(sink, pos, velocity, right.scale(WING_OFFSET));
-      emitWingTrail(sink, pos, velocity, right.scale(-WING_OFFSET));
-    }
 
     // Water contact: every 2 ticks
     if (tick % 2 == 0) {
@@ -62,9 +42,9 @@ public final class GroundEffectParticles {
         int contactCount = 2 + (int) (waterProximity * 3);
         sink.burst(
             ParticleTypes.SPLASH,
-            surfacePos.x + right.x,
+            pos.x + right.x,
             surfaceY + 0.05,
-            surfacePos.z + right.z,
+            pos.z + right.z,
             contactCount,
             0.2,
             0.05,
@@ -72,16 +52,16 @@ public final class GroundEffectParticles {
             1.0);
         sink.burst(
             ParticleTypes.SPLASH,
-            surfacePos.x - right.x,
+            pos.x - right.x,
             surfaceY + 0.05,
-            surfacePos.z - right.z,
+            pos.z - right.z,
             contactCount,
             0.2,
             0.05,
             0.2,
             1.0);
-        emitRipple(sink, surfacePos.add(right), surfaceY);
-        emitRipple(sink, surfacePos.subtract(right), surfaceY);
+        emitRipple(sink, pos.add(right), surfaceY);
+        emitRipple(sink, pos.subtract(right), surfaceY);
       }
     }
 
@@ -100,18 +80,18 @@ public final class GroundEffectParticles {
           double up = (0.18 + random.nextDouble() * 0.22) * (0.4 + 0.6 * waterProximity);
           sink.single(
               ModParticles.waterSpray(),
-              surfacePos.x + right.x * wingPos + travelDir.x * spawnJitter,
+              pos.x + right.x * wingPos + travelDir.x * spawnJitter,
               surfaceY + 0.05,
-              surfacePos.z + right.z * wingPos + travelDir.z * spawnJitter,
+              pos.z + right.z * wingPos + travelDir.z * spawnJitter,
               right.x * outward + travelDir.x * forward,
               up,
               right.z * outward + travelDir.z * forward,
               1.0);
           sink.single(
               ModParticles.waterSpray(),
-              surfacePos.x - right.x * wingPos + travelDir.x * spawnJitter,
+              pos.x - right.x * wingPos + travelDir.x * spawnJitter,
               surfaceY + 0.05,
-              surfacePos.z - right.z * wingPos + travelDir.z * spawnJitter,
+              pos.z - right.z * wingPos + travelDir.z * spawnJitter,
               -right.x * outward + travelDir.x * forward,
               up,
               -right.z * outward + travelDir.z * forward,
@@ -125,9 +105,9 @@ public final class GroundEffectParticles {
           double trailSide = (random.nextDouble() - 0.5) * 0.8;
           sink.single(
               ModParticles.waterSpray(),
-              surfacePos.x - travelDir.x * trailBack + right.x * trailSide,
+              pos.x - travelDir.x * trailBack + right.x * trailSide,
               surfaceY + 0.05,
-              surfacePos.z - travelDir.z * trailBack + right.z * trailSide,
+              pos.z - travelDir.z * trailBack + right.z * trailSide,
               (random.nextDouble() - 0.5) * 0.04,
               0.10 + random.nextDouble() * 0.10,
               (random.nextDouble() - 0.5) * 0.04,
@@ -136,8 +116,8 @@ public final class GroundEffectParticles {
 
         // Mist peeling off each wingtip, only when properly low
         if (waterProximity > 0.5) {
-          emitMist(sink, random, surfacePos, travelDir, right, surfaceY);
-          emitMist(sink, random, surfacePos, travelDir, right.scale(-1.0), surfaceY);
+          emitMist(sink, random, pos, travelDir, right, surfaceY);
+          emitMist(sink, random, pos, travelDir, right.scale(-1.0), surfaceY);
         }
 
       } else if (!isWater && !s.surfaceBlock().isAir()) {
@@ -149,9 +129,9 @@ public final class GroundEffectParticles {
           double scatterZ = (random.nextDouble() - 0.5) * 2.5;
           sink.single(
               dustParticle,
-              surfacePos.x + scatterX,
+              pos.x + scatterX,
               surfaceY + 0.1,
-              surfacePos.z + scatterZ,
+              pos.z + scatterZ,
               scatterX * 0.04,
               0.05 + random.nextDouble() * 0.08,
               scatterZ * 0.04,
@@ -164,11 +144,11 @@ public final class GroundEffectParticles {
           for (int i = 0; i < Math.min(puffCount, 3); i++) {
             sink.single(
                 ModParticles.surfaceDust(),
-                surfacePos.x
+                pos.x
                     - travelDir.x * (0.5 + random.nextDouble() * 1.5)
                     + right.x * (random.nextDouble() - 0.5),
                 surfaceY + 0.2 + random.nextDouble() * 0.3,
-                surfacePos.z
+                pos.z
                     - travelDir.z * (0.5 + random.nextDouble() * 1.5)
                     + right.z * (random.nextDouble() - 0.5),
                 (random.nextDouble() - 0.5) * 0.02,
@@ -179,22 +159,6 @@ public final class GroundEffectParticles {
         }
       }
     }
-  }
-
-  /** The velocity arguments give the trail its heading and length: see ModParticles.wingVortex. */
-  private static void emitWingTrail(ParticleSink sink, Vec3 pos, Vec3 velocity, Vec3 wing) {
-    // Centred behind the wingtip, or half of it would poke out in front of the glider.
-    Vec3 middle =
-        pos.add(wing).add(0.0, WING_HEIGHT, 0.0).subtract(velocity.scale(TRAIL_MIDDLE_TICKS));
-    sink.single(
-        ModParticles.wingVortex(),
-        middle.x,
-        middle.y,
-        middle.z,
-        velocity.x,
-        velocity.y,
-        velocity.z,
-        1.0);
   }
 
   private static void emitMist(

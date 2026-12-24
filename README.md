@@ -19,9 +19,8 @@ should: building speed, holding altitude, and kicking up whatever's below you.
   Snowflakes. Sampled directly from whatever block is underfoot.
 - **Water spray** droplets arcing off your wingtips, foam rings spreading on the
   surface, mist hanging behind you. Scales with speed and proximity.
-- **Wingtip vapour** two thin trails off your wings that break up over ~a
-  second. Purely visual but they feel right.
-- **Visible wakes** every other glider leaves a twisting pair of trails, for exactly as long as the wake can be ridden.
+- **Trails** two thin lines off every glider's wingtips, yours included. They curl
+  gently, break up, and last exactly as long as others can ride your wake.
 - **Sound** a wind layer that swells and rises in pitch as you skim, a wet wake
   over water, and the actual step sound of whatever block you're skimming.
   All vanilla sound events, so resource packs remap them for free.
@@ -104,7 +103,7 @@ player actually flips, and no server can override any of them.
 | ---------------------------- | ------- | -------------------------------------------------- |
 | Drafting                     | `true`  | Ride other players' wakes                          |
 | Camera assist                | `true`  | Ease your view toward the wake. Always yours to refuse |
-| Wake particles               | `true`  | Draw other players' wakes                          |
+| Wake particles               | `true`  | Draw the two trails behind every glider            |
 | Particles enabled            | `true`  | All ground effect particles                        |
 | Particles on vanilla servers | `true`  | Render locally when the server lacks the mod       |
 | Remote player particles      | `true`  | Effects for other gliders you can see              |

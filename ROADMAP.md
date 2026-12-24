@@ -295,9 +295,12 @@ reduce. Worth doing after item 11, not before it.
 so rerunning it leaves the tree unchanged. Hard pixels, two or three flat shades, and frames
 that lose pixels rather than fade, because that is how vanilla draws its own.
 
-`AirflowParticle` draws all of them and `AirflowStyle` holds the numbers to tune.
+`AirflowParticle` draws everything else and `AirflowStyle` holds the numbers to tune.
 The `Particle` constructor that takes a velocity scatters it at random, so this
 does not use it.
+
+Each glider has exactly two trails. `TrailPath` says where they run and
+`TrailParticle` draws them. They are the wake, so there is no second marker for it.
 
 Particles are drawn by each client, never sent by a Fabric server. Your own spray
 and dust start a few ticks ahead of you, because at full speed the camera passes

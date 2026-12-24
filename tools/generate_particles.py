@@ -67,21 +67,16 @@ def scatter(x, y, seed):
 
 
 def trail(frame, frames):
-    """A thread of disturbed air. Lengths are laid end to end, so it runs right across."""
+    """A thin line of disturbed air. Lengths are laid end to end, so it runs right across."""
     size = 32
     t = frame / (frames - 1)
     canvas = blank(size)
     for x in range(size):
-        # Runs of a few pixels vanish together, so it breaks into dashes rather than into dust.
-        # A few are missing from the start: an unbroken line reads as a solid beam up close.
-        if scatter(x // 3, 0, 5) < 0.18 + 0.80 * t:
+        # Whole while fresh. Then runs of a few pixels vanish together, so it breaks into dashes
+        # rather than into dust.
+        if scatter(x // 3, 0, 5) < 1.25 * t - 0.35:
             continue
-        # Pinned to the middle at both ends, or neighbouring lengths would not meet.
-        sway = math.sin(math.pi * x / (size - 1)) * math.sin(2 * math.pi * x / size)
-        y = size // 2 + round((0.8 + 2.0 * t) * sway)
-        canvas[y][x] = LIGHT if scatter(x // 4, 2, 7) > 0.3 + 0.5 * t else MID
-        if scatter(x // 4, 1, 6) > 0.72 + t:
-            canvas[y + 1][x] = DARK
+        canvas[size // 2][x] = LIGHT if t < 0.5 else MID
     return canvas
 
 
@@ -92,27 +87,6 @@ def gust_line(frame, frames):
     start, end = ((18, 28), (8, 29), (3, 27), (3, 15))[frame]
     for x in range(start, end):
         canvas[16][x] = LIGHT if x > start + 5 else MID
-    return canvas
-
-
-def gust_ring(frame, frames):
-    """Air curling around a wake: three crescents that chase each other and wear thin."""
-    size = 32
-    t = frame / (frames - 1)
-    canvas = blank(size)
-    centre = (size - 1) / 2.0
-    radius = 8.5 + 6.0 * t
-    reach = 0.62 - 0.35 * t
-    for y in range(size):
-        for x in range(size):
-            r = math.hypot(x - centre, y - centre)
-            turn = (math.atan2(y - centre, x - centre) - 1.1 * t) % (2 * math.pi / 3)
-            along = turn / (2 * math.pi / 3)
-            if along > reach:
-                continue
-            thick = (1.7 - 1.0 * t) * math.sin(math.pi * along / reach) + 0.3
-            if abs(r - radius) <= thick / 2 + 0.2:
-                canvas[y][x] = MID if r >= radius - 0.2 else DARK
     return canvas
 
 
@@ -171,7 +145,6 @@ def puff(frame, frames):
 SPRITES = (
     ("trail", trail, 8),
     ("gust_line", gust_line, 4),
-    ("gust_ring", gust_ring, 7),
     ("foam_ring", foam_ring, 8),
     ("droplet", droplet, 4),
     ("puff", puff, 8),

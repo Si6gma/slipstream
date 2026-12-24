@@ -21,24 +21,16 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Every custom Slipstream particle. {@link AirflowStyle} holds what makes them differ.
+ * Every custom Slipstream particle but the wing trails. {@link AirflowStyle} holds what makes them differ.
  *
  * <p>Nothing here fades out. Like vanilla's, the sprites lose pixels from frame to frame instead.
  */
 public class AirflowParticle extends SingleQuadParticle {
 
-  /** Trail half length limits in blocks, so a lag spike or a near stop cannot draw a silly one. */
-  private static final float MIN_TRAIL = 0.2f;
-
-  private static final float MAX_TRAIL = 5.0f;
-
   /** Blocks from the eye at which a quad is gone, and at which it is fully there again. */
   private static final float NEAR_GONE = 0.4f;
 
   private static final float NEAR_FULL = 1.0f;
-
-  /** Hoops are flown through and span the view, so they go sooner. */
-  private static final float HOOP_NEAR_SCALE = 3.0f;
 
   /** How far below a puff of dust to look for the block it came from. */
   private static final double DUST_PROBE_DEPTH = 0.6;
@@ -50,7 +42,6 @@ public class AirflowParticle extends SingleQuadParticle {
 
   private final SpriteSet sprites;
   private final AirflowStyle style;
-  private final Vector3f axis;
   private final float sizeScale;
   private final double spawnY;
 
@@ -65,11 +56,10 @@ public class AirflowParticle extends SingleQuadParticle {
       SpriteSet sprites,
       AirflowStyle style) {
     // Not the constructor that takes a velocity: vanilla adds random scatter in that one, which
-    // would throw every trail and gust off its heading.
+    // would throw every gust off its heading.
     super(level, x, y, z, sprites.first());
     this.sprites = sprites;
     this.style = style;
-    this.axis = new Vector3f((float) vx, (float) vy, (float) vz);
     this.xd = vx * style.motion();
     this.yd = vy * style.motion();
     this.zd = vz * style.motion();
@@ -78,15 +68,8 @@ public class AirflowParticle extends SingleQuadParticle {
     this.hasPhysics = false;
     this.spawnY = y;
     this.lifetime = style.life() + random.nextInt(style.lifeSpread());
-    if (style.facing() == AirflowStyle.Facing.TRAIL) {
-      this.sizeScale = axis.length();
-      // Mirroring half of them hides that every length of trail is the same drawing.
-      this.uvFlip = random.nextBoolean() ? UvFlip.HORIZONTAL : UvFlip.NONE;
-    } else {
-      this.sizeScale = 0.85f + random.nextFloat() * 0.3f;
-    }
-    if (style.facing() == AirflowStyle.Facing.FLAT
-        || style.facing() == AirflowStyle.Facing.ACROSS) {
+    this.sizeScale = 0.85f + random.nextFloat() * 0.3f;
+    if (style.facing() == AirflowStyle.Facing.FLAT) {
       // Quarter turns only, so the pixels stay square to the world's own.
       this.roll = random.nextInt(4) * Mth.HALF_PI;
     }
@@ -128,31 +111,19 @@ public class AirflowParticle extends SingleQuadParticle {
 
   /** Hides quads the viewer is about to pass through, which would fill the screen for a frame. */
   private float nearFade(Vector3f toCamera) {
-    float distance = toCamera.length();
-    if (style.facing() == AirflowStyle.Facing.TRAIL && sizeScale > 0.0f) {
-      // Long enough that its middle can be far away while one end is in your face.
-      float along = Math.clamp(toCamera.dot(axis) / sizeScale, -quadSize, quadSize);
-      distance = new Vector3f(axis).mul(along / sizeScale).distance(toCamera);
-    }
-    if (style.facing() == AirflowStyle.Facing.ACROSS) distance /= HOOP_NEAR_SCALE;
-    return Math.clamp((distance - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
+    return Math.clamp((toCamera.length() - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
   }
 
   private Quaternionf orientation(Vector3f toCamera) {
     return switch (style.facing()) {
-      case TRAIL -> QuadOrientation.along(axis, toCamera);
       case ALONG ->
           QuadOrientation.along(new Vector3f((float) xd, (float) yd, (float) zd), toCamera);
-      case ACROSS -> QuadOrientation.across(axis, toCamera).rotateZ(roll);
       case FLAT, CAMERA -> QuadOrientation.flat().rotateZ(roll);
     };
   }
 
   private float sizeAt(float progress) {
-    float size = Mth.lerp(progress, style.startSize(), style.endSize()) * sizeScale;
-    return style.facing() == AirflowStyle.Facing.TRAIL
-        ? Math.clamp(size, MIN_TRAIL, MAX_TRAIL)
-        : size;
+    return Mth.lerp(progress, style.startSize(), style.endSize()) * sizeScale;
   }
 
   @Override
