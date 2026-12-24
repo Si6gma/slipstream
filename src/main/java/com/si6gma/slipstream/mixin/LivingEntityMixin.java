@@ -1,5 +1,7 @@
 package com.si6gma.slipstream.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.si6gma.slipstream.GroundEffectMath;
 import com.si6gma.slipstream.GroundEffectSample;
 import com.si6gma.slipstream.GroundEffectSampler;
@@ -13,6 +15,7 @@ import com.si6gma.slipstream.draft.WakeTracker;
 import com.si6gma.slipstream.draft.WakeTrackers;
 import com.si6gma.slipstream.draft.WakeTrail;
 import com.si6gma.slipstream.network.ServerConfigOverride;
+import com.si6gma.slipstream.wind.Wind;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -181,6 +184,9 @@ public class LivingEntityMixin implements GroundEffectSampler {
       }
     }
 
+    // Without a wake there was no pull, and rockets, dives and tailwinds may exceed the cap.
+    if (best == null) return result;
+
     // The pull can point partly forward when the nearest wake point is ahead of the follower, so
     // the composed velocity is clamped here. Without this the pull bypasses the ceiling a server
     // configured through draftSpeedMultiplier.
@@ -202,6 +208,27 @@ public class LivingEntityMixin implements GroundEffectSampler {
     if (lookLen < 1.0e-4) return 180.0;
     double dot = (look.x * wakeHeading.x + look.z * wakeHeading.z) / lookLen;
     return Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot))));
+  }
+
+  /**
+   * Flies the local player through moving air. Wings only feel the air going past them, so vanilla's
+   * own glide is worked out relative to the wind and then carried along with it.
+   */
+  @WrapOperation(
+      method = "travelFallFlying",
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lnet/minecraft/world/entity/LivingEntity;updateFallFlyingMovement("
+                      + "Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
+  private Vec3 slipstream$glideOnTheWind(
+      LivingEntity self, Vec3 velocity, Operation<Vec3> original) {
+    if (!Wind.isBlowing() || !(self instanceof Player player) || !player.isLocalPlayer()) {
+      return original.call(self, velocity);
+    }
+    Vec3 wind = Wind.velocityAt(self.position());
+    return original.call(self, velocity.subtract(wind)).add(wind);
   }
 
   @Inject(method = "travel", at = @At("TAIL"))

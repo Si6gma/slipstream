@@ -3,7 +3,11 @@
   "package": "com.si6gma.slipstream.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["LivingEntityMixin"],
-  "client": ["client.AbstractClientPlayerMixin"],
+  "client": [
+    "client.AbstractClientPlayerMixin",
+    "client.AirborneParticleMixin",
+    "client.WeatherEffectRendererMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

@@ -1,6 +1,7 @@
 package com.si6gma.slipstream.client.particle;
 
 import com.si6gma.slipstream.QuadOrientation;
+import com.si6gma.slipstream.wind.Wind;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -87,6 +88,10 @@ public class AirflowParticle extends SingleQuadParticle {
   public void tick() {
     super.tick();
     if (this.removed) return;
+    if (style == AirflowStyle.WIND_WISP) {
+      Vec3 wind = Wind.velocityAt(x, y, z);
+      setParticleSpeed(wind.x, wind.y, wind.z);
+    }
     // Spray that has fallen back to where it came from has landed in the water.
     if (style.gravity() > 0.0f && this.y < spawnY) {
       remove();

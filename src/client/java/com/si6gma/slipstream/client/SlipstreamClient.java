@@ -31,6 +31,7 @@ public class SlipstreamClient implements ClientModInitializer {
     registerParticle(ModParticles.waterRipple(), AirflowStyle.WATER_RIPPLE);
     registerParticle(ModParticles.sprayMist(), AirflowStyle.SPRAY_MIST);
     registerParticle(ModParticles.surfaceDust(), AirflowStyle.SURFACE_DUST);
+    registerParticle(ModParticles.windWisp(), AirflowStyle.WIND_WISP);
 
     // Apply server config when received from either a Fabric server or the Paper
     // plugin.

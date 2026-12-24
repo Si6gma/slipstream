@@ -110,7 +110,7 @@ class ServerConfigOverrideTest {
         Set.of(
             "particlesEnabled", "soundsEnabled", "soundVolume", "fovKickEnabled",
             "fovKickStrength", "clientParticlesOnVanillaServers", "remotePlayerParticles",
-            "draftParticlesEnabled");
+            "draftParticlesEnabled", "windEnabled");
     Set<String> serverLocalOnly = Set.of("versionEnforcement", "handshakeTimeoutTicks");
 
     for (Field field : SlipstreamConfig.class.getDeclaredFields()) {

@@ -60,6 +60,11 @@ public record AirflowStyle(
       new AirflowStyle(
           Facing.ALONG, Sprites.FRAMES, Tint.NONE, 0.7f, 0.7f, 6, 4, 1.0f, 0.0f, 0.98f, true);
 
+  /** Air on the move, seen from a distance. It goes wherever the wind goes. */
+  public static final AirflowStyle WIND_WISP =
+      new AirflowStyle(
+          Facing.ALONG, Sprites.FRAMES, Tint.NONE, 0.8f, 0.8f, 34, 12, 1.0f, 0.0f, 1.0f, false);
+
   /** Hoops around the wake you are riding. */
   public static final AirflowStyle WAKE_RING =
       new AirflowStyle(

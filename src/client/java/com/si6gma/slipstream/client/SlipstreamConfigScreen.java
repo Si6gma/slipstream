@@ -29,6 +29,15 @@ public final class SlipstreamConfigScreen {
     // value is server pushed, so a field for it would do nothing on a server that has the mod
     // and would read as broken; the config file stays the place to tune singleplayer.
 
+    ConfigCategory wind =
+        builder.getOrCreateCategory(Component.translatable("category.slipstream.wind"));
+    wind.addEntry(
+        e.startBooleanToggle(label("windEnabled"), cfg.windEnabled)
+            .setDefaultValue(defaults.windEnabled)
+            .setSaveConsumer(v -> cfg.windEnabled = v)
+            .setTooltip(Component.translatable("option.slipstream.windEnabled.tooltip"))
+            .build());
+
     ConfigCategory drafting =
         builder.getOrCreateCategory(Component.translatable("category.slipstream.drafting"));
     drafting.addEntry(

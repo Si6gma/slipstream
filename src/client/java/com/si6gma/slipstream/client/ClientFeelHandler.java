@@ -16,6 +16,7 @@ import com.si6gma.slipstream.draft.DraftQuery;
 import com.si6gma.slipstream.draft.DraftingMath;
 import com.si6gma.slipstream.draft.DraftScan;
 import com.si6gma.slipstream.draft.WakeTrackers;
+import com.si6gma.slipstream.wind.Wind;
 import com.si6gma.slipstream.network.ServerConfigOverride;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -85,6 +86,7 @@ public final class ClientFeelHandler {
       resetCameraAssist();
       MixinHealth.reset();
       WakeTrackers.client().clear();
+      Wind.clear();
       return;
     }
 
@@ -99,6 +101,14 @@ public final class ClientFeelHandler {
               + "movement mod is most likely cancelling LivingEntity.travel before it reaches "
               + "us. Wakes and particles will still appear, but no force is being applied.");
     }
+
+    // Only where nobody else is affected: on a server the lift would be an unfair advantage.
+    if (cfg.windEnabled && ServerConfigOverride.isSingleplayer()) {
+      Wind.tick(level, local.position());
+    } else {
+      Wind.clear();
+    }
+    WindVisuals.tick(level, local, RANDOM, cfg.particlesEnabled);
 
     double target =
         cfg.fovKickEnabled && ServerConfigOverride.isBoostAllowed()

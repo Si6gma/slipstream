@@ -69,6 +69,10 @@ public final class ServerConfigOverride {
     singleplayer = value;
   }
 
+  public static boolean isSingleplayer() {
+    return singleplayer;
+  }
+
   /** True if local boost is allowed (singleplayer or server has the mod). */
   public static boolean isBoostAllowed() {
     return singleplayer || active != null;
@@ -120,6 +124,7 @@ public final class ServerConfigOverride {
     // is not worth the consistency.
     merged.draftCameraAssist = override.draftCameraAssist && local.draftCameraAssist;
     merged.particlesEnabled = local.particlesEnabled;
+    merged.windEnabled = local.windEnabled;
     merged.soundsEnabled = local.soundsEnabled;
     merged.soundVolume = local.soundVolume;
     merged.fovKickEnabled = local.fovKickEnabled;

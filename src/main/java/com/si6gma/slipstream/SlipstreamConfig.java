@@ -37,6 +37,9 @@ public class SlipstreamConfig {
   public boolean draftCameraAssist = true;
   public double draftCameraAssistStrength = 0.5;
 
+  // Singleplayer only, so never server pushed.
+  public boolean windEnabled = true;
+
   // Version handshake. Server side only; the client ignores these.
   public String versionEnforcement = "disable";
   public int handshakeTimeoutTicks = 60;
@@ -117,6 +120,7 @@ public class SlipstreamConfig {
     c.draftParticlesEnabled = draftParticlesEnabled;
     c.draftCameraAssist = draftCameraAssist;
     c.draftCameraAssistStrength = draftCameraAssistStrength;
+    c.windEnabled = windEnabled;
     c.versionEnforcement = versionEnforcement;
     c.handshakeTimeoutTicks = handshakeTimeoutTicks;
     return c;

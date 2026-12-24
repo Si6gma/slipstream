@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Living wind: air flows over the real terrain around you, rising up slopes and off
+  warm ground and sinking behind hills, so you can soar without rockets. Smoke,
+  petals, snow and rain lean with it. Singleplayer only, `windEnabled` turns it off
 - Wind rush sound layer that scales with ground effect proximity and speed and
   pitches up toward max speed
 - Positional water wake and block step skim sounds, for yourself and other
@@ -41,6 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Dives and rockets are no longer held to the drafting speed cap when nobody is
+  being drafted
 - Your own particles are visible. They were sent by the server and arrived after
   you had flown past them. Every client with the mod now draws them itself
 - LAN guests now receive the server config, so they get the boost and do not

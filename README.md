@@ -39,6 +39,25 @@ should: building speed, holding altitude, and kicking up whatever's below you.
 
 ---
 
+## Living wind
+
+The world has wind, and it follows the land. There is nothing to craft, press or
+turn on. Read the ground like an eagle does and you can stay up without rockets:
+
+- **Hills and cliffs** push the wind up on the side it hits, and it sinks behind them
+- **Warm ground** sends up wide columns of rising air on clear days. Sand is best,
+  grass is good, water gives nothing. Lava works day and night
+- **Gaps and ridges** squeeze the wind and speed it up
+- **Rain and storms** blow harder, but hide the sun
+
+Pale wisps show where the air is rising or sinking. Smoke, petals, ash, snow and rain
+all lean with the wind too, so a campfire tells you which way it blows.
+
+Singleplayer only, since on a server it would be an unfair advantage. Switch it off
+with `windEnabled`.
+
+---
+
 ## Server requirement
 
 The speed boost only activates when the server has it installed too. This is

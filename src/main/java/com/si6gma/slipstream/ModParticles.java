@@ -15,6 +15,7 @@ public class ModParticles {
   private static SimpleParticleType WATER_RIPPLE;
   private static SimpleParticleType SPRAY_MIST;
   private static SimpleParticleType SURFACE_DUST;
+  private static SimpleParticleType WIND_WISP;
 
   /** One length of the trail off a glider's wingtip, which is also the wake others can ride. */
   public static SimpleParticleType wakeTrail() {
@@ -51,6 +52,11 @@ public class ModParticles {
     return SURFACE_DUST;
   }
 
+  /** A wisp of air riding the wind wherever that goes. */
+  public static SimpleParticleType windWisp() {
+    return WIND_WISP;
+  }
+
   public static void register() {
     WAKE_TRAIL = register("wake_trail");
     DRAFT_ACTIVE = register("draft_active");
@@ -59,6 +65,7 @@ public class ModParticles {
     WATER_RIPPLE = register("water_ripple");
     SPRAY_MIST = register("spray_mist");
     SURFACE_DUST = register("surface_dust");
+    WIND_WISP = register("wind_wisp");
   }
 
   @SuppressWarnings("null")

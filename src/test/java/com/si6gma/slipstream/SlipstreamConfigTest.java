@@ -302,6 +302,7 @@ class SlipstreamConfigTest {
     original.wakeLifetimeTicks = 40;
     original.draftLeaderBonusMaxDrafters = 1;
     original.draftParticlesEnabled = false;
+    original.windEnabled = false;
 
     SlipstreamConfig copy = original.copy();
     assertEquals(false, copy.draftingEnabled);
@@ -309,6 +310,7 @@ class SlipstreamConfigTest {
     assertEquals(40, copy.wakeLifetimeTicks);
     assertEquals(1, copy.draftLeaderBonusMaxDrafters);
     assertEquals(false, copy.draftParticlesEnabled);
+    assertEquals(false, copy.windEnabled);
 
     copy.draftAccelerationPerTick = 0.5;
     assertEquals(0.02, original.draftAccelerationPerTick, 1e-9);
