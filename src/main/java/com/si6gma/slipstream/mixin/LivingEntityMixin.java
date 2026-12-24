@@ -112,6 +112,7 @@ public class LivingEntityMixin implements GroundEffectSampler {
         surfaceHit.getLocation().y,
         isWater,
         hSpeed,
+        velocity.y,
         travelDir,
         right);
   }

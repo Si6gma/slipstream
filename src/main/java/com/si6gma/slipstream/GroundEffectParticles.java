@@ -50,8 +50,9 @@ public final class GroundEffectParticles {
     double speedGate = cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick;
 
     if (hSpeed >= speedGate) {
-      emitWingTrail(sink, pos, travelDir, right.scale(WING_OFFSET), hSpeed);
-      emitWingTrail(sink, pos, travelDir, right.scale(-WING_OFFSET), hSpeed);
+      Vec3 velocity = travelDir.scale(hSpeed).add(0.0, s.vSpeed(), 0.0);
+      emitWingTrail(sink, pos, velocity, right.scale(WING_OFFSET));
+      emitWingTrail(sink, pos, velocity, right.scale(-WING_OFFSET));
     }
 
     // Water contact: every 2 ticks
@@ -181,18 +182,18 @@ public final class GroundEffectParticles {
   }
 
   /** The velocity arguments give the trail its heading and length: see ModParticles.wingVortex. */
-  private static void emitWingTrail(
-      ParticleSink sink, Vec3 pos, Vec3 travelDir, Vec3 wing, double hSpeed) {
+  private static void emitWingTrail(ParticleSink sink, Vec3 pos, Vec3 velocity, Vec3 wing) {
     // Centred behind the wingtip, or half of it would poke out in front of the glider.
-    double back = hSpeed * TRAIL_MIDDLE_TICKS;
+    Vec3 middle =
+        pos.add(wing).add(0.0, WING_HEIGHT, 0.0).subtract(velocity.scale(TRAIL_MIDDLE_TICKS));
     sink.single(
         ModParticles.wingVortex(),
-        pos.x + wing.x - travelDir.x * back,
-        pos.y + WING_HEIGHT,
-        pos.z + wing.z - travelDir.z * back,
-        travelDir.x * hSpeed,
-        0.0,
-        travelDir.z * hSpeed,
+        middle.x,
+        middle.y,
+        middle.z,
+        velocity.x,
+        velocity.y,
+        velocity.z,
         1.0);
   }
 

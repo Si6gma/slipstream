@@ -25,6 +25,7 @@ class GroundEffectParticlesTest {
   static final class RecordingSink implements ParticleSink {
     final List<ParticleOptions> singles = new ArrayList<>();
     final List<double[]> singlePositions = new ArrayList<>();
+    final List<double[]> singleVelocities = new ArrayList<>();
     final List<ParticleOptions> bursts = new ArrayList<>();
     int burstParticles;
 
@@ -40,6 +41,7 @@ class GroundEffectParticlesTest {
         double speed) {
       singles.add(type);
       singlePositions.add(new double[] {x, y, z});
+      singleVelocities.add(new double[] {vx, vy, vz});
     }
 
     @Override
@@ -94,6 +96,7 @@ class GroundEffectParticlesTest {
         POS.y - dist,
         true,
         hSpeed,
+        0.0,
         DIR,
         RIGHT);
   }
@@ -106,6 +109,7 @@ class GroundEffectParticlesTest {
         POS.y - dist,
         false,
         hSpeed,
+        0.0,
         DIR,
         RIGHT);
   }
@@ -192,6 +196,33 @@ class GroundEffectParticlesTest {
     // DIR is +x at 1.5 blocks per tick, so each trail is centred a quarter tick of flight behind.
     assertEquals(POS.x - 0.375, tips.get(0)[0], 1e-9);
     assertEquals(POS.x - 0.375, tips.get(1)[0], 1e-9);
+  }
+
+  @Test
+  void wingTrailsTiltWithTheFlightPath() {
+    GroundEffectSample level = ground(1.0, 1.5);
+    GroundEffectSample diving =
+        new GroundEffectSample(
+            level.distToSurface(),
+            level.proximity(),
+            level.surfaceBlock(),
+            level.surfaceY(),
+            level.isWater(),
+            level.hSpeed(),
+            -0.8,
+            DIR,
+            RIGHT);
+    RecordingSink sink = new RecordingSink();
+    // tick 1 emits only the two trails
+    GroundEffectParticles.emit(
+        diving, new SlipstreamConfig(), 1, RandomSource.create(1L), POS, POS, sink);
+    assertEquals(2, sink.singles.size());
+    for (int i = 0; i < 2; i++) {
+      assertEquals(1.5, sink.singleVelocities.get(i)[0], 1e-9);
+      assertEquals(-0.8, sink.singleVelocities.get(i)[1], 1e-9);
+      // A quarter tick back along a descent is higher up.
+      assertEquals(POS.y + 0.6 + 0.2, sink.singlePositions.get(i)[1], 1e-9);
+    }
   }
 
   @Test
