@@ -1,13 +1,10 @@
 package com.si6gma.slipstream.mixin;
 
-import com.si6gma.slipstream.EmissionBudget;
 import com.si6gma.slipstream.GroundEffectMath;
-import com.si6gma.slipstream.GroundEffectParticles;
 import com.si6gma.slipstream.GroundEffectSample;
 import com.si6gma.slipstream.GroundEffectSampler;
 import com.si6gma.slipstream.LocalGroundEffectState;
 import com.si6gma.slipstream.MixinHealth;
-import com.si6gma.slipstream.ServerParticleSink;
 import com.si6gma.slipstream.SlipstreamConfig;
 import com.si6gma.slipstream.draft.DraftQuery;
 import com.si6gma.slipstream.draft.DraftScan;
@@ -16,7 +13,6 @@ import com.si6gma.slipstream.draft.WakeTracker;
 import com.si6gma.slipstream.draft.WakeTrackers;
 import com.si6gma.slipstream.draft.WakeTrail;
 import com.si6gma.slipstream.network.ServerConfigOverride;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -241,7 +237,6 @@ public class LivingEntityMixin implements GroundEffectSampler {
     Vec3 velocity = self.getDeltaMovement();
     double hSpeedSq = velocity.x * velocity.x + velocity.z * velocity.z;
     double hSpeed = sample.hSpeed();
-    Vec3 pos = self.position();
     Vec3 travelDir = sample.travelDir();
     double maxSpeedSq = cfg.maxSpeedBlocksPerTick * cfg.maxSpeedBlocksPerTick;
     double speedGate = cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick;
@@ -301,23 +296,6 @@ public class LivingEntityMixin implements GroundEffectSampler {
         if (result != velocity) player.setDeltaMovement(result);
       }
 
-    } else {
-      if (!(self instanceof ServerPlayer player)) return;
-      // Every particle here is broadcast to every tracking player, so a crowd multiplies twice
-      // over. Thin all gliders equally rather than cutting an arbitrary subset: the server has no
-      // one viewer to rank by, and dropping a changing subset would make wakes flicker.
-      int gliders = 0;
-      for (Player other : player.level().players()) {
-        if (other.isFallFlying()) gliders++;
-      }
-      if (player.getRandom().nextDouble() >= EmissionBudget.fairShare(gliders)) return;
-      GroundEffectParticles.emit(
-          sample,
-          cfg,
-          player.tickCount,
-          player.getRandom(),
-          pos,
-          new ServerParticleSink(player.level()));
     }
   }
 }

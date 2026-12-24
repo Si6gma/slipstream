@@ -19,10 +19,9 @@ should: building speed, holding altitude, and kicking up whatever's below you.
   Snowflakes. Sampled directly from whatever block is underfoot.
 - **Water spray** droplets arcing off your wingtips, foam rings spreading on the
   surface, mist hanging behind you. Scales with speed and proximity.
-- **Wingtip vapour** two ribbons that trail your wings, then widen and fray over
-  ~a second. Purely visual but they feel right.
-- **Visible wakes** every other glider leaves a twisting pair of ribbons in their
-  own colour, for exactly as long as the wake can be ridden.
+- **Wingtip vapour** two thin trails off your wings that break up over ~a
+  second. Purely visual but they feel right.
+- **Visible wakes** every other glider leaves a twisting pair of trails, for exactly as long as the wake can be ridden.
 - **Sound** a wind layer that swells and rises in pitch as you skim, a wet wake
   over water, and the actual step sound of whatever block you're skimming.
   All vanilla sound events, so resource packs remap them for free.
@@ -51,6 +50,9 @@ check the boost would look identical to a speed hack to any anticheat.
 | Fabric server (mod installed)   | ✓     | ✓         |
 | Paper server (plugin installed) | ✓     | ✓         |
 | Server without either           |       | ✓ (local) |
+
+Your own effects are drawn by your own game, so they show up in first and third
+person without waiting on the server.
 
 If you join a server that doesn't have the mod or plugin, you still get the
 particles and sounds (rendered locally, for you and any other gliders you can

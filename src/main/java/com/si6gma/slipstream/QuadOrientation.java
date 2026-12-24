@@ -18,7 +18,7 @@ public final class QuadOrientation {
   private QuadOrientation() {}
 
   /**
-   * Local x along the axis, turned about it to face the viewer. For ribbons and streaks.
+   * Local x along the axis, turned about it to face the viewer. For trails and gusts.
    *
    * @param axis direction to stretch along, any length
    * @param toCamera from the quad to the camera, any length

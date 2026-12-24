@@ -1,8 +1,10 @@
 package com.si6gma.slipstream.paper;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
@@ -29,6 +31,9 @@ import org.bukkit.util.Vector;
 import com.si6gma.slipstream.paper.apollo.ClientFeedback;
 
 public class GroundEffectTask extends BukkitRunnable implements Listener {
+
+  /** Blocks, matching how far vanilla sends an ordinary particle. */
+  private static final double PARTICLE_RANGE = 32.0;
 
   private final SlipstreamPlugin plugin;
   private final ClientFeedback feedback;
@@ -244,13 +249,16 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
     }
 
     if (!particlesEnabled) return;
+    List<Player> viewers = viewersWithoutMod(pos);
+    if (viewers.isEmpty()) return;
 
     // Vortex + contact burst: every 2 ticks
     if (playerTick % 2 == 0) {
       if (aboveThreshold) {
         double wingOffset = 1.2;
         double vortexOut = 0.12 * proximity;
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.CLOUD,
             pos.getX() + rx * wingOffset,
             pos.getY() + 0.3,
@@ -260,7 +268,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
             0.01,
             rz * vortexOut - tz * 0.03,
             0.0);
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.CLOUD,
             pos.getX() - rx * wingOffset,
             pos.getY() + 0.3,
@@ -275,7 +284,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
       if (isWater && distToSurface <= waterSprayHeight) {
         double waterProx = 1.0 - (distToSurface / waterSprayHeight);
         int contactCount = 2 + (int) (waterProx * 3);
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.SPLASH,
             pos.getX() + rx,
             surfaceY + 0.05,
@@ -285,7 +295,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
             0.05,
             0.2,
             1.0);
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.SPLASH,
             pos.getX() - rx,
             surfaceY + 0.05,
@@ -312,7 +323,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
         double outward = (0.3 + random.nextDouble() * 0.3) * waterProx;
         double forward = hSpeed * (0.08 + random.nextDouble() * 0.08);
         double up = (0.9 + random.nextDouble() * 1.2) * waterProx;
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.SPLASH,
             pos.getX() + rx * wingPos + tx * jitter,
             surfaceY + 0.05,
@@ -322,7 +334,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
             up,
             rz * outward + tz * forward,
             1.0);
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.SPLASH,
             pos.getX() - rx * wingPos + tx * jitter,
             surfaceY + 0.05,
@@ -339,7 +352,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
       for (int i = 0; i < Math.min(wakeCount, 5); i++) {
         double back = 0.3 + random.nextDouble() * 2.0;
         double side = (random.nextDouble() - 0.5) * 0.8;
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.SPLASH,
             pos.getX() - tx * back + rx * side,
             surfaceY + 0.05,
@@ -353,7 +367,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
 
       // Fine mist
       if (waterProx > 0.5 && random.nextInt(3) == 0) {
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.FALLING_WATER,
             pos.getX()
                 + tx * random.nextDouble() * 1.5
@@ -375,7 +390,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
       for (int i = 0; i < Math.min(dustCount, 4); i++) {
         double sx = (random.nextDouble() - 0.5) * 2.5;
         double sz = (random.nextDouble() - 0.5) * 2.5;
-        world.spawnParticle(
+        spawn(
+            viewers,
             Particle.BLOCK,
             pos.getX() + sx,
             surfaceY + 0.1,
@@ -394,7 +410,8 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
         for (int i = 0; i < Math.min(puffCount, 2); i++) {
           double back = 0.5 + random.nextDouble() * 1.5;
           double side = (random.nextDouble() - 0.5);
-          world.spawnParticle(
+          spawn(
+              viewers,
               Particle.POOF,
               pos.getX() - tx * back + rx * side,
               surfaceY + 0.2 + random.nextDouble() * 0.3,
@@ -406,6 +423,46 @@ public class GroundEffectTask extends BukkitRunnable implements Listener {
               1.0);
         }
       }
+    }
+  }
+
+  /** Players near enough to see this who need it sent. The mod draws its own, on every client. */
+  private List<Player> viewersWithoutMod(Location pos) {
+    List<Player> viewers = new ArrayList<>();
+    for (Player viewer : pos.getNearbyPlayers(PARTICLE_RANGE)) {
+      if (!plugin.drawsOwnParticles(viewer)) viewers.add(viewer);
+    }
+    return viewers;
+  }
+
+  private static void spawn(
+      List<Player> viewers,
+      Particle particle,
+      double x,
+      double y,
+      double z,
+      int count,
+      double offsetX,
+      double offsetY,
+      double offsetZ,
+      double extra) {
+    spawn(viewers, particle, x, y, z, count, offsetX, offsetY, offsetZ, extra, null);
+  }
+
+  private static void spawn(
+      List<Player> viewers,
+      Particle particle,
+      double x,
+      double y,
+      double z,
+      int count,
+      double offsetX,
+      double offsetY,
+      double offsetZ,
+      double extra,
+      BlockData data) {
+    for (Player viewer : viewers) {
+      viewer.spawnParticle(particle, x, y, z, count, offsetX, offsetY, offsetZ, extra, data);
     }
   }
 

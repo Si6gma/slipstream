@@ -2,8 +2,6 @@ package com.si6gma.slipstream.client;
 
 import com.si6gma.slipstream.ModParticles;
 import com.si6gma.slipstream.SlipstreamConfig;
-import com.si6gma.slipstream.WakeHue;
-import com.si6gma.slipstream.client.particle.AirflowParticle;
 import com.si6gma.slipstream.draft.DraftQuery;
 import com.si6gma.slipstream.draft.WakeSample;
 import com.si6gma.slipstream.draft.WakeTracker;
@@ -23,17 +21,17 @@ final class DraftVisuals {
   private static final RandomSource RANDOM = RandomSource.create();
   private static final Vec3 UP = new Vec3(0, 1, 0);
 
-  /** Distance of each wake ribbon from the centre line, roughly a wing's length. */
+  /** Distance of each wake strand from the centre line, roughly a wing's length. */
   private static final double HELIX_RADIUS = 0.8;
 
-  /** Radians the pair of ribbons turns about the centre line per sample. */
+  /** Radians the pair of strands turns about the centre line per sample. */
   private static final double HELIX_TWIST = 0.45;
 
-  /** Longest gap between samples still drawn as one ribbon. Beyond it the glider teleported. */
+  /** Longest gap between samples still drawn as one strand. Beyond it the glider teleported. */
   private static final double MAX_SEGMENT_BLOCKS = 12.0;
 
   /** Samples between hoops on a ridden wake. */
-  private static final int RING_SPACING = 5;
+  private static final int RING_SPACING = 8;
 
   /** Share of a wake's life over which hoops are drawn, so they stop before the draft does. */
   private static final double RING_MAX_AGE = 0.8;
@@ -44,6 +42,9 @@ final class DraftVisuals {
   private static final double SPEED_LINE_INNER = 0.9;
 
   private static final double SPEED_LINE_SPREAD = 1.3;
+
+  /** Chance per tick of a gust line at full ground effect. */
+  private static final double SKIM_WIND_PER_TICK = 0.7;
 
   /** Off centre distance worth pointing out. */
   private static final double OFF_CENTRE_BLOCKS = 0.4;
@@ -66,17 +67,16 @@ final class DraftVisuals {
     for (UUID id : wakes.ids()) {
       if (id.equals(self)) continue;
       WakeTrail trail = wakes.trailFor(id);
-      drawNewestSegment(cfg, trail, now, id);
+      drawNewestSegment(cfg, trail, now);
       if (id.equals(draftedLeader)) drawRings(level, cfg, trail, now);
     }
   }
 
   /**
-   * Extends a wake's two ribbons by the stretch just flown. Each stretch is drawn once and lives
+   * Extends a wake's two strands by the stretch just flown. Each stretch is drawn once and lives
    * exactly as long as the wake is draftable, so what you can see is what you can ride.
    */
-  private static void drawNewestSegment(
-      SlipstreamConfig cfg, WakeTrail trail, int now, UUID owner) {
+  private static void drawNewestSegment(SlipstreamConfig cfg, WakeTrail trail, int now) {
     if (trail.size() < 2 || trail.sampleAt(0).tick() != now) return;
     Vec3 to = trail.sampleAt(0).position();
     Vec3 from = trail.sampleAt(1).position();
@@ -87,29 +87,25 @@ final class DraftVisuals {
     Vec3[] basis = perpendicular(path.scale(1.0 / length));
     int interval = Math.max(1, cfg.wakeSampleIntervalTicks);
     double angle = Math.floorDiv(now, interval) * HELIX_TWIST;
-    int tint = rgb(WakeHue.rgbFor(owner));
     for (int strand = 0; strand < 2; strand++) {
       double phase = angle + strand * Math.PI;
       Vec3 start = from.add(onCircle(basis, phase - HELIX_TWIST, HELIX_RADIUS));
       Vec3 end = to.add(onCircle(basis, phase, HELIX_RADIUS));
-      ribbon(start, end, tint, cfg.wakeLifetimeTicks);
+      strand(start, end, cfg.wakeLifetimeTicks);
     }
   }
 
-  private static void ribbon(Vec3 start, Vec3 end, int tint, int lifetime) {
+  private static void strand(Vec3 start, Vec3 end, int lifetime) {
     Minecraft client = Minecraft.getInstance();
-    // Going straight to the engine is what allows a tint and lifetime per wake, but it also skips
-    // the check that honours the player's particle setting.
+    // Going straight to the engine is what allows a lifetime per wake, but it also skips the check
+    // that honours the player's particle setting.
     if (client.options.particles().get() == ParticleStatus.MINIMAL) return;
     Vec3 middle = start.add(end).scale(0.5);
     Vec3 span = end.subtract(start);
     var particle =
         client.particleEngine.createParticle(
             ModParticles.wakeTrail(), middle.x, middle.y, middle.z, span.x, span.y, span.z);
-    if (particle instanceof AirflowParticle airflow) {
-      airflow.tint(tint);
-      airflow.setLifetime(lifetime);
-    }
+    if (particle != null) particle.setLifetime(lifetime);
   }
 
   /** Hoops along the ridden wake, stepping toward the leader so they lead the eye that way. */
@@ -146,13 +142,7 @@ final class DraftVisuals {
     Vec3 centre = local.position().add(0, 0.4, 0);
     int count = (int) Math.ceil(query.strength() * MAX_SPEED_LINES);
     for (int i = 0; i < count; i++) {
-      double radius = SPEED_LINE_INNER + RANDOM.nextDouble() * SPEED_LINE_SPREAD;
-      double ahead = 2.0 + RANDOM.nextDouble() * 3.0;
-      Vec3 at =
-          centre
-              .add(velocity.scale(ahead))
-              .add(onCircle(basis, RANDOM.nextDouble() * Mth.TWO_PI, radius));
-      speedLine(level, at, velocity.scale(-0.3));
+      gustPast(level, centre, velocity, basis);
     }
 
     if (query.lateralOffset() > OFF_CENTRE_BLOCKS) {
@@ -161,6 +151,30 @@ final class DraftVisuals {
         speedLine(level, at, velocity.add(query.toCentre().scale(0.15)));
       }
     }
+  }
+
+  /**
+   * Wind rushing past the local player while they skim. Their wing trails are behind them, so
+   * without this a first person view shows nothing of their own flight.
+   *
+   * @param intensity how strong the ground effect is, in [0, 1]
+   */
+  static void drawSkimWind(ClientLevel level, LocalPlayer local, double intensity) {
+    Vec3 velocity = local.getDeltaMovement();
+    double speed = velocity.length();
+    if (speed < 1.0e-3 || RANDOM.nextDouble() > intensity * SKIM_WIND_PER_TICK) return;
+    Vec3[] basis = perpendicular(velocity.scale(1.0 / speed));
+    gustPast(level, local.position().add(0, 0.4, 0), velocity, basis);
+  }
+
+  private static void gustPast(ClientLevel level, Vec3 centre, Vec3 velocity, Vec3[] basis) {
+    double radius = SPEED_LINE_INNER + RANDOM.nextDouble() * SPEED_LINE_SPREAD;
+    double ahead = 2.0 + RANDOM.nextDouble() * 3.0;
+    Vec3 at =
+        centre
+            .add(velocity.scale(ahead))
+            .add(onCircle(basis, RANDOM.nextDouble() * Mth.TWO_PI, radius));
+    speedLine(level, at, velocity.scale(-0.3));
   }
 
   private static void speedLine(ClientLevel level, Vec3 at, Vec3 motion) {
@@ -179,11 +193,5 @@ final class DraftVisuals {
     return basis[0]
         .scale(Math.cos(angle) * radius)
         .add(basis[1].scale(Math.sin(angle) * radius));
-  }
-
-  private static int rgb(float[] tint) {
-    return Math.round(tint[0] * 255) << 16
-        | Math.round(tint[1] * 255) << 8
-        | Math.round(tint[2] * 255);
   }
 }

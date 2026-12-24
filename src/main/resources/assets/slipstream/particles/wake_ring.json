@@ -1,10 +1,11 @@
 {
   "textures": [
-    "slipstream:swirl_ring_0",
-    "slipstream:swirl_ring_1",
-    "slipstream:swirl_ring_2",
-    "slipstream:swirl_ring_3",
-    "slipstream:swirl_ring_4",
-    "slipstream:swirl_ring_5"
+    "slipstream:gust_ring_0",
+    "slipstream:gust_ring_1",
+    "slipstream:gust_ring_2",
+    "slipstream:gust_ring_3",
+    "slipstream:gust_ring_4",
+    "slipstream:gust_ring_5",
+    "slipstream:gust_ring_6"
   ]
 }

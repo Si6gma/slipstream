@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The cap that stops forty gliders drowning the packet stream and the sound mixer. */
+/** The cap that stops forty gliders drowning the screen and the sound mixer. */
 class EmissionBudgetTest {
 
   @Test
@@ -39,36 +39,6 @@ class EmissionBudgetTest {
   @Test
   void aNegativeRankEmitsNothing() {
     assertEquals(0.0, EmissionBudget.viewerShare(-1), 1e-9);
-  }
-
-  @Test
-  void aFewGlidersAreNotThinnedAtAll() {
-    for (int count = 1; count <= EmissionBudget.SERVER_PARTICLE_BUDGET; count++) {
-      assertEquals(1.0, EmissionBudget.fairShare(count), 1e-9, "count " + count);
-    }
-  }
-
-  @Test
-  void aCrowdIsThinnedSoTotalOutputStaysBounded() {
-    // The whole point: total emission is count times share, which must stay at the budget however
-    // many gliders turn up.
-    for (int count = 1; count <= 200; count++) {
-      double total = count * EmissionBudget.fairShare(count);
-      assertTrue(
-          total <= EmissionBudget.SERVER_PARTICLE_BUDGET + 1e-9,
-          "total output " + total + " at " + count + " gliders exceeded the budget");
-    }
-    assertEquals(
-        EmissionBudget.SERVER_PARTICLE_BUDGET,
-        40 * EmissionBudget.fairShare(40),
-        1e-9,
-        "forty gliders should spend exactly the budget between them");
-  }
-
-  @Test
-  void noGlidersSpendNothing() {
-    assertEquals(0.0, EmissionBudget.fairShare(0), 1e-9);
-    assertEquals(0.0, EmissionBudget.fairShare(-3), 1e-9);
   }
 
   @Test

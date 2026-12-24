@@ -25,6 +25,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -43,6 +44,12 @@ public final class ClientFeelHandler {
   private static final double RANGE_SQ = 64.0 * 64.0;
   private static final RandomSource RANDOM = RandomSource.create();
   private static final double DRAFT_ENTRY_THRESHOLD = 0.25;
+
+  /** Ticks of flight ahead that your own spray and dust appear in first person. */
+  private static final double FIRST_PERSON_LEAD_TICKS = 6.0;
+
+  /** The same in third person, where it should still look like it comes from you. */
+  private static final double THIRD_PERSON_LEAD_TICKS = 2.0;
 
   private static float fovKick;
   private static GroundEffectWindSound wind;
@@ -104,11 +111,11 @@ public final class ClientFeelHandler {
 
     startWindIfNeeded(client, local, cfg);
 
+    // Everyone with the mod draws every glider for themselves. Waiting for a server to send them
+    // meant your own arrived a round trip late, by when you had flown past them.
+    boolean serverHasMod = ServerConfigOverride.isActive() || client.hasSingleplayerServer();
     boolean localParticles =
-        cfg.particlesEnabled
-            && cfg.clientParticlesOnVanillaServers
-            && !ServerConfigOverride.isActive()
-            && !client.hasSingleplayerServer();
+        cfg.particlesEnabled && (serverHasMod || cfg.clientParticlesOnVanillaServers);
     LocalParticleSink sink = localParticles ? new LocalParticleSink(level, RANDOM) : null;
     Vec3 eye = local.position();
 
@@ -167,7 +174,12 @@ public final class ClientFeelHandler {
         playSurfaceSounds(level, p, s, cfg, pos);
       }
       if (sink != null && RANDOM.nextDouble() < EmissionBudget.viewerShare(rank)) {
-        GroundEffectParticles.emit(s, cfg, p.tickCount, RANDOM, pos, sink);
+        boolean firstPerson = client.options.getCameraType().isFirstPerson();
+        Vec3 surfacePos = remote ? pos : inView(level, s, pos, firstPerson);
+        GroundEffectParticles.emit(s, cfg, p.tickCount, RANDOM, pos, surfacePos, sink);
+        if (!remote && firstPerson && s.hSpeed() >= cfg.effectSpeedThreshold * cfg.maxSpeedBlocksPerTick) {
+          DraftVisuals.drawSkimWind(level, local, s.proximity());
+        }
       }
     }
 
@@ -220,6 +232,18 @@ public final class ClientFeelHandler {
           false);
     }
     wasDrafting = worthAnnouncing;
+  }
+
+  /**
+   * Where to kick up your own spray and dust. At full speed the camera passes anything left under
+   * you within a few ticks, so it starts ahead, unless the surface up there is a different one.
+   */
+  private static Vec3 inView(
+      ClientLevel level, GroundEffectSample s, Vec3 pos, boolean firstPerson) {
+    double ticks = firstPerson ? FIRST_PERSON_LEAD_TICKS : THIRD_PERSON_LEAD_TICKS;
+    Vec3 ahead = pos.add(s.travelDir().scale(s.hSpeed() * ticks));
+    BlockPos surface = BlockPos.containing(ahead.x, s.surfaceY() - 0.1, ahead.z);
+    return level.getBlockState(surface).is(s.surfaceBlock().getBlock()) ? ahead : pos;
   }
 
   /** Whether one of these rockets is riding along with this glider, boosting them. */

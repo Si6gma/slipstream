@@ -7,41 +7,44 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Every custom Slipstream particle. {@link AirflowStyle} holds what makes them differ. */
+/**
+ * Every custom Slipstream particle. {@link AirflowStyle} holds what makes them differ.
+ *
+ * <p>Nothing here fades out. Like vanilla's, the sprites lose pixels from frame to frame instead.
+ */
 public class AirflowParticle extends SingleQuadParticle {
 
-  /** Share of life spent fading in, so nothing pops into view. */
-  private static final float FADE_IN = 0.12f;
+  /** Trail half length limits in blocks, so a lag spike or a near stop cannot draw a silly one. */
+  private static final float MIN_TRAIL = 0.2f;
 
-  /** Share of life after which it starts fading out. */
-  private static final float FADE_OUT_FROM = 0.45f;
-
-  /** Ribbon half length limits in blocks, so a lag spike or a near stop cannot draw a silly one. */
-  private static final float MIN_RIBBON = 0.4f;
-
-  private static final float MAX_RIBBON = 5.0f;
+  private static final float MAX_TRAIL = 5.0f;
 
   /** Blocks from the eye at which a quad is gone, and at which it is fully there again. */
-  private static final float NEAR_GONE = 1.0f;
+  private static final float NEAR_GONE = 0.4f;
 
-  private static final float NEAR_FULL = 4.5f;
+  private static final float NEAR_FULL = 1.0f;
 
-  /** How far below a dust puff to look for the block it came from. */
+  /** Hoops are flown through and span the view, so they go sooner. */
+  private static final float HOOP_NEAR_SCALE = 3.0f;
+
+  /** How far below a puff of dust to look for the block it came from. */
   private static final double DUST_PROBE_DEPTH = 0.6;
 
-  /** How far dust is pulled toward white, since map colours are too heavy for airborne dust. */
-  private static final float DUST_LIGHTEN = 0.50f;
+  /** How far a world colour is pulled toward white, since spray and dust are full of air. */
+  private static final float LIGHTEN = 0.45f;
 
   private static final int WHITE = 0xFFFFFF;
 
@@ -62,7 +65,7 @@ public class AirflowParticle extends SingleQuadParticle {
       SpriteSet sprites,
       AirflowStyle style) {
     // Not the constructor that takes a velocity: vanilla adds random scatter in that one, which
-    // would throw every ribbon and streak off its heading.
+    // would throw every trail and gust off its heading.
     super(level, x, y, z, sprites.first());
     this.sprites = sprites;
     this.style = style;
@@ -75,24 +78,20 @@ public class AirflowParticle extends SingleQuadParticle {
     this.hasPhysics = false;
     this.spawnY = y;
     this.lifetime = style.life() + random.nextInt(style.lifeSpread());
-    if (style.facing() == AirflowStyle.Facing.RIBBON) {
+    if (style.facing() == AirflowStyle.Facing.TRAIL) {
       this.sizeScale = axis.length();
-      // Mirroring half of them hides that every length of ribbon is the same drawing.
-      this.uvFlip = random.nextBoolean() ? UvFlip.VERTICAL : UvFlip.NONE;
+      // Mirroring half of them hides that every length of trail is the same drawing.
+      this.uvFlip = random.nextBoolean() ? UvFlip.HORIZONTAL : UvFlip.NONE;
     } else {
-      this.sizeScale = 0.8f + random.nextFloat() * 0.4f;
-      this.roll = random.nextFloat() * Mth.TWO_PI;
+      this.sizeScale = 0.85f + random.nextFloat() * 0.3f;
     }
-    this.oRoll = this.roll;
+    if (style.facing() == AirflowStyle.Facing.FLAT
+        || style.facing() == AirflowStyle.Facing.ACROSS) {
+      // Quarter turns only, so the pixels stay square to the world's own.
+      this.roll = random.nextInt(4) * Mth.HALF_PI;
+    }
     if (style.sprites() == AirflowStyle.Sprites.VARIANTS) setSprite(sprites.get(random));
-    tint(style.rgb());
-    this.alpha = 0.0f;
     this.quadSize = sizeAt(0.0f);
-  }
-
-  /** Recolours this particle, 0xRRGGBB. */
-  public final void tint(int rgb) {
-    setColor(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f);
   }
 
   @Override
@@ -104,23 +103,19 @@ public class AirflowParticle extends SingleQuadParticle {
       remove();
       return;
     }
-    this.oRoll = this.roll;
-    this.roll += style.spin();
     if (style.sprites() == AirflowStyle.Sprites.FRAMES) setSpriteFromAge(sprites);
   }
 
   @Override
   public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
-    float progress = Math.min(1.0f, (age + partialTick) / lifetime);
-    this.alpha = style.alpha() * fade(progress);
-    this.quadSize = sizeAt(progress);
+    this.quadSize = sizeAt(Math.min(1.0f, (age + partialTick) / lifetime));
+    Vector3f toCamera = toCamera(camera, partialTick);
+    this.alpha = nearFade(toCamera);
     if (style.facing() == AirflowStyle.Facing.CAMERA) {
       super.extract(state, camera, partialTick);
       return;
     }
-    Vector3f toCamera = toCamera(camera, partialTick);
-    this.alpha *= nearFade(toCamera);
-    extractRotatedQuad(state, camera, orientation(toCamera, partialTick), partialTick);
+    extractRotatedQuad(state, camera, orientation(toCamera), partialTick);
   }
 
   private Vector3f toCamera(Camera camera, float partialTick) {
@@ -131,41 +126,33 @@ public class AirflowParticle extends SingleQuadParticle {
         (float) (eye.z - Mth.lerp(partialTick, zo, z)));
   }
 
-  /** Thins quads the viewer is about to fly through, which up close are just big flat pixels. */
+  /** Hides quads the viewer is about to pass through, which would fill the screen for a frame. */
   private float nearFade(Vector3f toCamera) {
     float distance = toCamera.length();
-    if (style.facing() == AirflowStyle.Facing.RIBBON && sizeScale > 0.0f) {
+    if (style.facing() == AirflowStyle.Facing.TRAIL && sizeScale > 0.0f) {
       // Long enough that its middle can be far away while one end is in your face.
       float along = Math.clamp(toCamera.dot(axis) / sizeScale, -quadSize, quadSize);
       distance = new Vector3f(axis).mul(along / sizeScale).distance(toCamera);
     }
+    if (style.facing() == AirflowStyle.Facing.ACROSS) distance /= HOOP_NEAR_SCALE;
     return Math.clamp((distance - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
   }
 
-  private Quaternionf orientation(Vector3f toCamera, float partialTick) {
-    float spun = Mth.lerp(partialTick, oRoll, roll);
+  private Quaternionf orientation(Vector3f toCamera) {
     return switch (style.facing()) {
-      case RIBBON -> QuadOrientation.along(axis, toCamera);
-      // Follows the live velocity, so a droplet noses over as it falls.
+      case TRAIL -> QuadOrientation.along(axis, toCamera);
       case ALONG ->
           QuadOrientation.along(new Vector3f((float) xd, (float) yd, (float) zd), toCamera);
-      case ACROSS -> QuadOrientation.across(axis, toCamera).rotateZ(spun);
-      case FLAT, CAMERA -> QuadOrientation.flat().rotateZ(spun);
+      case ACROSS -> QuadOrientation.across(axis, toCamera).rotateZ(roll);
+      case FLAT, CAMERA -> QuadOrientation.flat().rotateZ(roll);
     };
   }
 
   private float sizeAt(float progress) {
     float size = Mth.lerp(progress, style.startSize(), style.endSize()) * sizeScale;
-    return style.facing() == AirflowStyle.Facing.RIBBON
-        ? Math.clamp(size, MIN_RIBBON, MAX_RIBBON)
+    return style.facing() == AirflowStyle.Facing.TRAIL
+        ? Math.clamp(size, MIN_TRAIL, MAX_TRAIL)
         : size;
-  }
-
-  private static float fade(float progress) {
-    if (progress < FADE_IN) return progress / FADE_IN;
-    if (progress < FADE_OUT_FROM) return 1.0f;
-    float out = (progress - FADE_OUT_FROM) / (1.0f - FADE_OUT_FROM);
-    return 1.0f - out * out;
   }
 
   @Override
@@ -195,23 +182,35 @@ public class AirflowParticle extends SingleQuadParticle {
         double vz,
         RandomSource random) {
       AirflowParticle particle = new AirflowParticle(level, x, y, z, vx, vy, vz, sprites, style);
-      if (style == AirflowStyle.SURFACE_DUST) {
-        particle.tint(dustColour(level, BlockPos.containing(x, y - DUST_PROBE_DEPTH, z)));
-      }
+      int rgb = colourAt(level, x, y, z);
+      particle.setColor(
+          ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f);
       return particle;
     }
 
+    private int colourAt(ClientLevel level, double x, double y, double z) {
+      BlockPos below = BlockPos.containing(x, y - DUST_PROBE_DEPTH, z);
+      return switch (style.tint()) {
+        case NONE -> WHITE;
+        case WATER -> lighten(BiomeColors.getAverageWaterColor(level, below));
+        case GROUND -> dustColour(level, below);
+      };
+    }
+
     private static int dustColour(ClientLevel level, BlockPos pos) {
-      int colour = level.getBlockState(pos).getMapColor(level, pos).col;
+      MapColor colour = level.getBlockState(pos).getMapColor(level, pos);
+      // Skimming a lawn kicks up what is under the grass. Vanilla's own grass block bits are dirt
+      // for the same reason, and green dust looks like a potion effect.
+      if (colour == MapColor.GRASS || colour == MapColor.PLANT) colour = MapColor.DIRT;
       // Air and glass have no map colour.
-      return colour == 0 ? WHITE : lighten(colour);
+      return colour == MapColor.NONE ? WHITE : lighten(colour.col);
     }
 
     private static int lighten(int rgb) {
       int out = 0;
       for (int shift = 16; shift >= 0; shift -= 8) {
         int channel = (rgb >> shift) & 0xFF;
-        out |= (int) Mth.lerp(DUST_LIGHTEN, channel, 255.0f) << shift;
+        out |= (int) Mth.lerp(LIGHTEN, channel, 255.0f) << shift;
       }
       return out;
     }

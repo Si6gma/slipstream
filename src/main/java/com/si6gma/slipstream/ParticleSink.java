@@ -3,7 +3,7 @@ package com.si6gma.slipstream;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.util.RandomSource;
 
-/** Destination for ground effect particles. One implementation per side. */
+/** Destination for ground effect particles, so the geometry can be tested without a level. */
 public interface ParticleSink {
 
   /**

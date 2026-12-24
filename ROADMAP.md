@@ -151,18 +151,15 @@ a test. The config key exists so an operator can go back.
 
 ### 8. Budget particles and sounds (done)
 
-`EmissionBudget` holds the two curves, tested.
+`EmissionBudget` holds the curves, tested.
 
-Client side, gliders in range are sorted nearest first. The closest three keep
+Gliders in range are sorted nearest first. The closest three keep
 full detail, the rest thin as a reciprocal of rank, which matters because a
 cliff would make a wake pop in and out as two gliders traded places. Sounds are
 a hard count of three a tick rather than a thin, since a sound cannot be played
 fractionally and the failure mode is the mixer dropping *vanilla* sounds.
 
-Server side there is no single viewer to rank by, so every glider is thinned
-equally by `fairShare`, which holds total output at a fixed budget however many
-turn up. A test asserts exactly that: `count * fairShare(count)` never exceeds
-the budget, at any count up to two hundred.
+The server no longer sends particles to players with the mod, so it needs no budget.
 
 Wakes are still *recorded* for every glider in range. Only the presentation
 thins, so the budget can never change who you are able to draft.
@@ -249,29 +246,10 @@ have to find a JSON file to stop their view being moved.
 The README table is split the same way: a ten row table of what the GUI shows,
 then a prose list of what is file only and why.
 
-### 13. Tint each wake by whose it is (done)
+### 13. Tint each wake by whose it is (done, then removed)
 
-`WakeHue` derives a stable pale colour per player id. The wake you are *riding*
-keeps its own bright look, because telling "the one I am in" from "everyone
-else's" matters more than whose it is.
-
-**No new particle type was needed.** A wake particle is painted at a stationary
-point, so its three velocity arguments were always zero and now carry the tint
-instead, flagged per style by `hueFromSpawnArgs`. That avoided a custom
-`ParticleOptions` with its codec, stream codec and registry entry.
-
-**What it cannot promise.** Player ids are effectively random, so no per player
-hash can guarantee two given players differ. Guaranteeing it would mean handing
-out hues from the current player list, and then your wake would change colour
-whenever somebody logged in, which is worse than an occasional clash. The tests
-assert what is actually true instead: hues use the whole circle, and near collisions
-stay rare.
-
-A first attempt multiplied the id by the golden ratio conjugate and kept the
-fraction. That trick spreads *sequential* inputs, which ids are not, and a float
-has 24 mantissa bits, so the fractional part quantised and most players came out
-the same colour. The test caught it; the fix is a 64 bit avalanche mix and the
-top 24 bits.
+Wakes had a stable pale colour per player id. It read as an effect laid over the
+game rather than air, and some players came out green, so wakes are now neutral.
 
 ### 14. Firework slingshot (done)
 
@@ -314,17 +292,20 @@ reduce. Worth doing after item 11, not before it.
 
 `tools/generate_particles.py` writes the sprites into
 `assets/slipstream/textures/particle/`. Standard library only and deterministic,
-so rerunning it leaves the tree unchanged. White RGB with the shape in alpha,
-which is what lets one sprite take any tint.
+so rerunning it leaves the tree unchanged. Hard pixels, two or three flat shades, and frames
+that lose pixels rather than fade, because that is how vanilla draws its own.
 
 `AirflowParticle` draws all of them and `AirflowStyle` holds the numbers to tune.
-Two vanilla traps it works around: the `Particle` constructor that takes a
-velocity scatters it at random, and the particle shader discards anything under
-10% alpha, so a faint particle is an invisible one.
+The `Particle` constructor that takes a velocity scatters it at random, so this
+does not use it.
 
-Looked at in a 26.4 client through staged screenshots, over water, sand and
-grass, by day and night. Not yet seen in real two player flight. The Paper plugin
-still sends vanilla particles.
+Particles are drawn by each client, never sent by a Fabric server. Your own spray
+and dust start a few ticks ahead of you, because at full speed the camera passes
+anything left underneath almost at once.
+
+Looked at in a 26.4 client with a real player gliding over water, sand and grass,
+in first and third person. Not yet seen in two player flight or on Paper. Players
+without the mod still get vanilla particles from the Paper plugin.
 
 ## Build notes
 

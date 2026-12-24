@@ -161,6 +161,11 @@ public class SlipstreamPlugin extends JavaPlugin implements Listener, TabComplet
     }
   }
 
+  /** Whether this player's client has the mod and so renders every glider's particles itself. */
+  boolean drawsOwnParticles(Player player) {
+    return handshakeState.get(player.getUniqueId()) == VersionPolicy.ClientState.COMPATIBLE;
+  }
+
   /**
    * Whether a config send may proceed for this player. Under {@code off} every send goes through,
    * restoring pre-handshake behaviour exactly; otherwise a send requires having classified the

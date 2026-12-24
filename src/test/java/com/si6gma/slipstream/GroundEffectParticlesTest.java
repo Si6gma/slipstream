@@ -115,7 +115,7 @@ class GroundEffectParticlesTest {
     RecordingSink sink = new RecordingSink();
     RandomSource random = RandomSource.create(7L);
     for (int tick = 0; tick < 6; tick++) {
-      GroundEffectParticles.emit(s, cfg, tick, random, POS, sink);
+      GroundEffectParticles.emit(s, cfg, tick, random, POS, POS, sink);
     }
     return sink;
   }
@@ -146,7 +146,7 @@ class GroundEffectParticlesTest {
     GroundEffectSample s = water(1.0, 1.5);
     SlipstreamConfig cfg = new SlipstreamConfig();
     for (int tick = 0; tick < 30; tick++) {
-      GroundEffectParticles.emit(s, cfg, tick, random, POS, sink);
+      GroundEffectParticles.emit(s, cfg, tick, random, POS, POS, sink);
     }
     assertTrue(sink.count(ModParticles.sprayMist()) > 0, "mist emits over extended time");
   }
@@ -173,7 +173,7 @@ class GroundEffectParticlesTest {
   void vortex_spawnsMirroredWingtipPairAboveThePlayer() {
     RecordingSink sink = new RecordingSink();
     GroundEffectParticles.emit(
-        ground(1.0, 1.5), new SlipstreamConfig(), 0, RandomSource.create(3L), POS, sink);
+        ground(1.0, 1.5), new SlipstreamConfig(), 0, RandomSource.create(3L), POS, POS, sink);
 
     var vortex = ModParticles.wingVortex();
     assertTrue(vortex != null, "wing vortex particle type must be registered for this test");
@@ -184,14 +184,14 @@ class GroundEffectParticlesTest {
       if (sink.singles.get(i) == vortex) tips.add(sink.singlePositions.get(i));
     }
     assertEquals(2, tips.size());
-    // RIGHT is (0,0,-1), so the wingtips straddle the player on the z axis, 1.2 blocks out.
-    assertEquals(POS.y + 0.3, tips.get(0)[1], 1e-9);
-    assertEquals(POS.y + 0.3, tips.get(1)[1], 1e-9);
-    assertEquals(POS.z - 1.2, tips.get(0)[2], 1e-9);
-    assertEquals(POS.z + 1.2, tips.get(1)[2], 1e-9);
-    // DIR is +x at 1.5 blocks per tick, so each ribbon is centred two ticks of flight behind.
-    assertEquals(POS.x - 3.0, tips.get(0)[0], 1e-9);
-    assertEquals(POS.x - 3.0, tips.get(1)[0], 1e-9);
+    // RIGHT is (0,0,-1), so the wingtips straddle the player on the z axis, 0.85 blocks out.
+    assertEquals(POS.y + 0.6, tips.get(0)[1], 1e-9);
+    assertEquals(POS.y + 0.6, tips.get(1)[1], 1e-9);
+    assertEquals(POS.z - 0.85, tips.get(0)[2], 1e-9);
+    assertEquals(POS.z + 0.85, tips.get(1)[2], 1e-9);
+    // DIR is +x at 1.5 blocks per tick, so each trail is centred a quarter tick of flight behind.
+    assertEquals(POS.x - 0.375, tips.get(0)[0], 1e-9);
+    assertEquals(POS.x - 0.375, tips.get(1)[0], 1e-9);
   }
 
   @Test
@@ -199,7 +199,7 @@ class GroundEffectParticlesTest {
     // One tick that hits both the 2 tick and 3 tick gates: tick 0.
     RecordingSink sink = new RecordingSink();
     GroundEffectParticles.emit(
-        water(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, sink);
+        water(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, POS, sink);
     // spray: 8 per side capped (16), wake: 5 capped, so 21 droplets total.
     assertEquals(21, sink.count(ModParticles.waterSpray()), "droplets capped at 16 + 5");
     assertEquals(2, sink.count(ModParticles.sprayMist()), "one mist puff per wingtip");
@@ -208,18 +208,32 @@ class GroundEffectParticlesTest {
 
     RecordingSink groundSink = new RecordingSink();
     GroundEffectParticles.emit(
-        ground(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, groundSink);
+        ground(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, POS, groundSink);
     assertEquals(4, groundSink.countType(ParticleTypes.BLOCK), "dust capped at 4");
     assertEquals(3, groundSink.count(ModParticles.surfaceDust()), "puffs capped at 3");
   }
 
   @Test
-  void oddTick_emitsNothing() {
-    // tick 1 misses both the % 2 and % 3 gates
+  void surfaceEffectsFollowTheSurfacePositionWhileTrailsStayOnTheWings() {
+    RecordingSink sink = new RecordingSink();
+    Vec3 ahead = POS.add(100.0, 0.0, 0.0);
+    GroundEffectParticles.emit(
+        water(1.0, 1.5), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, ahead, sink);
+    for (int i = 0; i < sink.singles.size(); i++) {
+      boolean trail = sink.singles.get(i) == ModParticles.wingVortex();
+      double x = sink.singlePositions.get(i)[0];
+      assertEquals(trail ? POS.x : ahead.x, x, 5.0, sink.singles.get(i).toString());
+    }
+  }
+
+  @Test
+  void oddTick_emitsOnlyWingTrails() {
+    // tick 1 misses both the % 2 and % 3 gates, but a trail with gaps is not a trail
     RecordingSink sink = new RecordingSink();
     GroundEffectParticles.emit(
-        water(0.5, 1.5), new SlipstreamConfig(), 1, RandomSource.create(1L), POS, sink);
-    assertTrue(sink.singles.isEmpty());
+        water(0.5, 1.5), new SlipstreamConfig(), 1, RandomSource.create(1L), POS, POS, sink);
+    assertEquals(2, sink.singles.size());
+    assertEquals(2, sink.count(ModParticles.wingVortex()));
     assertTrue(sink.bursts.isEmpty());
   }
 

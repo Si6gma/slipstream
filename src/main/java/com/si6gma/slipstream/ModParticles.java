@@ -18,8 +18,8 @@ public class ModParticles {
   private static SimpleParticleType SURFACE_DUST;
 
   /**
-   * One length of wingtip vapour trail during ground effect. The velocity arguments are the
-   * glider's own velocity: they set the ribbon's direction and length rather than moving it.
+   * One length of wingtip trail during ground effect. The velocity arguments are the
+   * glider's own velocity: they set the trail's direction and length rather than moving it.
    */
   public static SimpleParticleType wingVortex() {
     return WING_VORTEX;
@@ -55,7 +55,7 @@ public class ModParticles {
     return SPRAY_MIST;
   }
 
-  /** A puff of dust in the colour of the block below it. */
+  /** A puff of dust in the colour of the ground below it. */
   public static SimpleParticleType surfaceDust() {
     return SURFACE_DUST;
   }

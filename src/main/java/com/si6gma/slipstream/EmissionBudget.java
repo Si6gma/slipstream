@@ -3,11 +3,8 @@ package com.si6gma.slipstream;
 /**
  * How much of a glider's particle and sound output actually gets emitted.
  *
- * <p>Nothing capped emission before. One glider over water sends up to twenty two particle packets
- * every three ticks plus vortices and bursts every two, and the server broadcasts each of them to
- * every tracking player, so forty gliders is hundreds of packets a tick fanned out forty ways.
- * That is a bandwidth and packet count problem rather than a CPU one, which is why the answer is
- * to send less rather than to compute it faster.
+ * <p>One glider over water spawns up to twenty odd particles every three ticks plus trails and
+ * bursts every two, so a crowd would crowd out everyone else's particles.
  *
  * <p>Sounds are worse than that. The client started a positional sound per visible glider every
  * four ticks, and Minecraft's sound channel pool is finite: past it the mixer starts dropping
@@ -22,9 +19,6 @@ public final class EmissionBudget {
   /** Sounds Slipstream may start in one client tick, across every glider in view. */
   public static final int MAX_SOUNDS_PER_TICK = 3;
 
-  /** Gliders' worth of particles the server is willing to broadcast in one tick. */
-  public static final int SERVER_PARTICLE_BUDGET = 6;
-
   private EmissionBudget() {}
 
   /**
@@ -37,18 +31,6 @@ public final class EmissionBudget {
     if (rank < 0) return 0.0;
     if (rank < FULL_DETAIL_GLIDERS) return 1.0;
     return 1.0 / (rank - FULL_DETAIL_GLIDERS + 2);
-  }
-
-  /**
-   * Share every glider gets when the server is broadcasting for this many at once.
-   *
-   * <p>Deliberately equal rather than ranked. The server has no single viewer to measure distance
-   * from, and cutting an arbitrary subset entirely would make some players' wakes flicker as the
-   * set changed. Thinning everyone equally degrades gracefully and keeps the packet count bounded.
-   */
-  public static double fairShare(int gliderCount) {
-    if (gliderCount <= 0) return 0.0;
-    return Math.min(1.0, (double) SERVER_PARTICLE_BUDGET / gliderCount);
   }
 
   /** Whether the glider at this distance rank may start a sound this tick. */

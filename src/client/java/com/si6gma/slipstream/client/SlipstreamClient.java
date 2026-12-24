@@ -22,9 +22,9 @@ public class SlipstreamClient implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    registerParticle(ModParticles.wingVortex(), AirflowStyle.WING_RIBBON);
-    registerParticle(ModParticles.wakeTrail(), AirflowStyle.WAKE_RIBBON);
-    registerParticle(ModParticles.draftActive(), AirflowStyle.SPEED_LINE);
+    registerParticle(ModParticles.wingVortex(), AirflowStyle.WING_TRAIL);
+    registerParticle(ModParticles.wakeTrail(), AirflowStyle.WAKE_TRAIL);
+    registerParticle(ModParticles.draftActive(), AirflowStyle.GUST_LINE);
     registerParticle(ModParticles.wakeRing(), AirflowStyle.WAKE_RING);
     registerParticle(ModParticles.waterSpray(), AirflowStyle.WATER_SPRAY);
     registerParticle(ModParticles.waterRipple(), AirflowStyle.WATER_RIPPLE);

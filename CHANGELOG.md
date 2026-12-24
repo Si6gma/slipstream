@@ -23,8 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Camera assist: while drafting, your view eases toward the wake ahead of you,
   so following a leader through a turn no longer fights you. Yields instantly
   when you move your own view, and can be switched off locally
-- Each particle role now has its own colour, size and sprite, so your wingtip
-  vortices, a wake you are near, and a wake you are riding all look different
+- Each particle role now has its own size and sprite, so your wingtip trails, a wake you are near, and a wake you are riding all look different
 - Continuous drafting feedback: the wake you are riding draws at full density,
   particles stream past you scaled by draft strength, and an arc points at the
   centre line when you are off it
@@ -44,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Your own particles are visible. They were sent by the server and arrived after
+  you had flown past them. Every client with the mod now draws them itself
 - LAN guests now receive the server config, so they get the boost and do not
   see doubled particles
 - Client only sound, FOV kick, and particle settings no longer reset to
@@ -67,10 +68,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   wake line better than a weaker one. Clients may still switch it off entirely
 - Drafting defaults retuned after in game testing: much stronger acceleration,
   the normal speed cap kept, and a firmer camera assist
-- Redrawn particles. Wingtips and wakes leave continuous ribbons along the flight
-  path, a ridden wake pulses with hoops toward its leader, drafting streams speed
-  lines past you, and water and ground skimming have their own droplets, foam,
-  mist and block tinted dust
+- Redrawn particles in the style of vanilla's: hard pixels in a few flat neutral
+  shades that break apart instead of fading. No glow and no colour per player.
+  Water takes the biome's colour, dust the ground's, and grass kicks up dirt
+  rather than green
+- The Paper plugin sends its vanilla particles only to players without the mod.
+  Update the mod and the server together, or an older client sees neither
 - Particle geometry moved out of the mixin into `GroundEffectParticles` behind
   a `ParticleSink`, with unit tests
 - `ServerConfigPayload` carries drafting settings. The client accepts a payload

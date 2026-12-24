@@ -8,15 +8,14 @@ Run from the repository root:
 Writes into src/main/resources/assets/slipstream/textures/particle/. Deterministic, so rerunning
 it produces byte identical files and leaves the working tree unchanged. Standard library only.
 
-Two rules every sprite follows:
+The sprites follow the rules vanilla's own particles do, so they sit in the game rather than on it:
 
-- White RGB, with the shape carried entirely in alpha. Tinting multiplies, so this is what lets one
-  sprite serve every colour.
-- No fading over the frames. AirflowParticle owns opacity. Minecraft's particle shader discards
-  anything under 10% alpha, so fading in both places made effects vanish at about half their life.
+- A pixel is there or it is not. No soft edges and no partial alpha.
+- Two or three flat, nearly neutral shades, lit from above.
+- Particles disappear by losing pixels from frame to frame, never by turning transparent.
 
-Ribbons and streaks run along the x axis, because AirflowParticle turns that axis to face along the
-direction of travel.
+Trails and gusts run along the x axis, because AirflowParticle turns that axis along the direction
+of travel.
 """
 
 import math
@@ -28,20 +27,23 @@ OUT = os.path.join(
     "src", "main", "resources", "assets", "slipstream", "textures", "particle"
 )
 
+LIGHT = (255, 255, 255)
+MID = (217, 221, 230)
+DARK = (174, 180, 196)
 
-def write_png(path, pixels):
-    """pixels is a square list of rows of alpha values in 0..1."""
-    size = len(pixels)
+
+def write_png(path, canvas):
     raw = bytearray()
-    for row in pixels:
+    for row in canvas:
         raw.append(0)  # filter type 0, none
-        for alpha in row:
-            raw += bytes((255, 255, 255, max(0, min(255, int(round(alpha * 255))))))
+        for shade in row:
+            raw += bytes((*shade, 255)) if shade else bytes(4)
 
     def chunk(tag, data):
         out = struct.pack(">I", len(data)) + tag + data
         return out + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
+    size = len(canvas)
     header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)  # 8 bit RGBA
     with open(path, "wb") as handle:
         handle.write(
@@ -53,148 +55,126 @@ def write_png(path, pixels):
     print("wrote", path)
 
 
-def render(size, shade):
-    """Samples shade(u, v) at every pixel centre, u and v in -1..1."""
-    step = 2.0 / size
-    coords = [(i + 0.5) * step - 1.0 for i in range(size)]
-    return [[shade(u, v) for u in coords] for v in coords]
+def blank(size):
+    return [[None] * size for _ in range(size)]
 
 
-def smoothstep(low, high, value):
-    t = max(0.0, min(1.0, (value - low) / (high - low)))
-    return t * t * (3.0 - 2.0 * t)
-
-
-def lattice(ix, iy, seed):
-    """Repeatable pseudo random value in 0..1 for a lattice point."""
-    n = (ix * 374761393 + iy * 668265263 + seed * 974711) & 0xFFFFFFFF
+def scatter(x, y, seed):
+    """Repeatable pseudo random value in 0..1 for a pixel."""
+    n = (x * 374761393 + y * 668265263 + seed * 974711) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
     return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
 
 
-def noise(x, y, seed):
-    ix, iy = math.floor(x), math.floor(y)
-    fx, fy = smoothstep(0, 1, x - ix), smoothstep(0, 1, y - iy)
-    top = lattice(ix, iy, seed) * (1 - fx) + lattice(ix + 1, iy, seed) * fx
-    low = lattice(ix, iy + 1, seed) * (1 - fx) + lattice(ix + 1, iy + 1, seed) * fx
-    return top * (1 - fy) + low * fy
-
-
-def fbm(x, y, seed):
-    return (
-        0.55 * noise(x, y, seed)
-        + 0.30 * noise(x * 2, y * 2, seed + 1)
-        + 0.15 * noise(x * 4, y * 4, seed + 2)
-    )
-
-
-def ring_noise(angle, frequency, seed):
-    """Noise that joins up with itself after a full turn."""
-    return fbm(math.cos(angle) * frequency + 8, math.sin(angle) * frequency + 8, seed)
-
-
-def ribbon(frame, frames):
-    """One length of vapour trail. It overlaps its neighbours, so both ends fade out softly.
-
-    Starts as a crisp thread, then widens and frays as the air it marks slows down.
-    """
+def trail(frame, frames):
+    """A thread of disturbed air. Lengths are laid end to end, so it runs right across."""
+    size = 32
     t = frame / (frames - 1)
-    width = 0.024 + 0.080 * t
+    canvas = blank(size)
+    for x in range(size):
+        # Runs of a few pixels vanish together, so it breaks into dashes rather than into dust.
+        # A few are missing from the start: an unbroken line reads as a solid beam up close.
+        if scatter(x // 3, 0, 5) < 0.18 + 0.80 * t:
+            continue
+        # Pinned to the middle at both ends, or neighbouring lengths would not meet.
+        sway = math.sin(math.pi * x / (size - 1)) * math.sin(2 * math.pi * x / size)
+        y = size // 2 + round((0.8 + 2.0 * t) * sway)
+        canvas[y][x] = LIGHT if scatter(x // 4, 2, 7) > 0.3 + 0.5 * t else MID
+        if scatter(x // 4, 1, 6) > 0.72 + t:
+            canvas[y + 1][x] = DARK
+    return canvas
 
-    def shade(u, v):
-        ends = math.cos(u * math.pi / 2) ** 1.4
-        wander = 0.06 * t * math.sin(u * 5.0 + 1.0)
-        core = math.exp(-(((v - wander) / width) ** 2))
-        fray = 1.0 - 0.75 * t * smoothstep(0.35, 0.65, fbm(u * 5 + 9, v * 9 + 9, 11))
-        return ends * core * fray
 
-    return render(128, shade)
+def gust_line(frame, frames):
+    """A thin dash of wind."""
+    size = 32
+    canvas = blank(size)
+    start, end = ((18, 28), (8, 29), (3, 27), (3, 15))[frame]
+    for x in range(start, end):
+        canvas[16][x] = LIGHT if x > start + 5 else MID
+    return canvas
 
 
-def streak(frame, frames):
-    """A speed line: bright head, long tapering tail. Each frame is thinner than the last."""
+def gust_ring(frame, frames):
+    """Air curling around a wake: three crescents that chase each other and wear thin."""
+    size = 32
     t = frame / (frames - 1)
-    width = 0.050 - 0.020 * t
-
-    def shade(u, v):
-        along = smoothstep(-1.0, 0.55, u) * (1.0 - smoothstep(0.70, 0.98, u))
-        taper = width * (0.35 + 0.65 * smoothstep(-1.0, 0.6, u))
-        return along * math.exp(-((v / taper) ** 2))
-
-    return render(64, shade)
-
-
-def swirl_ring(frame, frames):
-    """A vortex seen end on: a bright hoop with arms curling in behind it."""
-    t = frame / (frames - 1)
-
-    def shade(u, v):
-        r = math.hypot(u, v)
-        angle = math.atan2(v, u)
-        width = 0.085 - 0.035 * t
-        hoop = math.exp(-(((r - 0.80) / width) ** 2))
-        hoop *= 0.55 + 0.45 * math.cos(3 * angle + 0.8)
-        arms = math.cos(3 * angle - 9.0 * r + 1.6 * t)
-        arms = smoothstep(0.55, 1.0, arms) * smoothstep(0.30, 0.75, r)
-        arms *= 1.0 - smoothstep(0.78, 0.92, r)
-        return min(1.0, hoop + (0.65 - 0.35 * t) * arms)
-
-    return render(64, shade)
+    canvas = blank(size)
+    centre = (size - 1) / 2.0
+    radius = 8.5 + 6.0 * t
+    reach = 0.62 - 0.35 * t
+    for y in range(size):
+        for x in range(size):
+            r = math.hypot(x - centre, y - centre)
+            turn = (math.atan2(y - centre, x - centre) - 1.1 * t) % (2 * math.pi / 3)
+            along = turn / (2 * math.pi / 3)
+            if along > reach:
+                continue
+            thick = (1.7 - 1.0 * t) * math.sin(math.pi * along / reach) + 0.3
+            if abs(r - radius) <= thick / 2 + 0.2:
+                canvas[y][x] = MID if r >= radius - 0.2 else DARK
+    return canvas
 
 
 def foam_ring(frame, frames):
-    """Foam spreading over the water. Solid at first, then it breaks into flecks."""
+    """A ripple of foam. Whole at first, then flecks."""
+    size = 32
     t = frame / (frames - 1)
-
-    def shade(u, v):
-        r = math.hypot(u, v)
-        angle = math.atan2(v, u)
-        edge = 0.76 + 0.12 * (ring_noise(angle, 2.0, 31) - 0.5)
-        outer = math.exp(-(((r - edge) / (0.13 - 0.07 * t)) ** 2))
-        flecks = 0.8 * smoothstep(0.55, 0.68, fbm(u * 6 + 9, v * 6 + 9, 51))
-        flecks *= (1.0 - smoothstep(edge - 0.15, edge, r)) * (1.0 - 0.6 * t)
-        gaps = smoothstep(0.30 + 0.22 * t, 0.42 + 0.22 * t, fbm(u * 4 + 9, v * 4 + 9, 41))
-        return min(1.0, outer * gaps + flecks)
-
-    return render(32, shade)
+    canvas = blank(size)
+    centre = (size - 1) / 2.0
+    radius = 6.0 + 8.5 * t
+    for y in range(size):
+        for x in range(size):
+            r = math.hypot(x - centre, y - centre)
+            if abs(r - radius) > 0.55:
+                continue
+            if scatter(x // 2, y // 2, 21) < 1.05 * t - 0.1:
+                continue
+            canvas[y][x] = LIGHT if scatter(x // 3, y // 3, 22) > 0.35 else MID
+    return canvas
 
 
 def droplet(variant, _):
-    """A small bead of water, longer than it is tall so it stretches along its flight."""
-    long, tall = ((0.80, 0.34), (0.62, 0.42), (0.95, 0.24), (0.48, 0.44))[variant]
+    """A few pixels of water, like vanilla's splash."""
+    canvas = blank(8)
+    shapes = (
+        ((3, 3, LIGHT), (3, 4, MID), (4, 4, DARK)),
+        ((3, 3, MID), (4, 3, LIGHT), (3, 4, DARK), (4, 4, MID)),
+        ((4, 2, LIGHT), (4, 3, MID), (3, 5, DARK)),
+        ((3, 4, LIGHT), (5, 3, MID)),
+    )
+    for x, y, shade in shapes[variant]:
+        canvas[y][x] = shade
+    return canvas
 
-    def shade(u, v):
-        # Fatter at the leading end, like a falling drop.
-        r = math.hypot(u / long, v / (tall * (1.0 + 0.45 * u)))
-        body = 1.0 - smoothstep(0.80, 1.05, r)
-        rim = 0.60 + 0.40 * smoothstep(0.35, 0.85, r)
-        glint = math.exp(-(((u - 0.25 * long) / 0.18) ** 2 + ((v + 0.3 * tall) / 0.14) ** 2))
-        return body * min(1.0, rim + glint)
 
-    return render(16, shade)
-
-
-def puff(variant, _):
-    """A torn scrap of mist or dust. Lumpy, because an even blob reads as a smudge."""
-    seed = 60 + variant * 7
-
-    def shade(u, v):
-        r = math.hypot(u, v)
-        angle = math.atan2(v, u)
-        edge = 0.62 + 0.50 * (ring_noise(angle, 1.6, seed) - 0.5)
-        body = 1.0 - smoothstep(edge * 0.35, edge + 0.22, r)
-        return body * (0.45 + 0.75 * fbm(u * 2.6 + 9, v * 2.6 + 9, seed + 3))
-
-    return render(32, shade)
+def puff(frame, frames):
+    """A small lumpy cloud: swells, then drops away pixel by pixel. Lit from above."""
+    size = 16
+    t = frame / (frames - 1)
+    canvas = blank(size)
+    grow = min(1.0, 0.45 + 1.4 * t)
+    lumps = ((7.5, 7.5, 3.6), (4.9, 8.6, 2.5), (10.4, 8.4, 2.7), (8.8, 5.6, 2.4))
+    for y in range(size):
+        for x in range(size):
+            inside = any(
+                math.hypot(x - 7.5 - (cx - 7.5) * grow, y - 7.5 - (cy - 7.5) * grow) <= r * grow
+                for cx, cy, r in lumps
+            )
+            if not inside or scatter(x, y, 33) < 1.7 * t - 0.75:
+                continue
+            level = y - 7.5 + (scatter(x, y, 34) - 0.5) * 1.6
+            canvas[y][x] = LIGHT if level < 0.0 else MID if level < 2.0 * grow else DARK
+    return canvas
 
 
 SPRITES = (
-    ("ribbon", ribbon, 8),
-    ("streak", streak, 4),
-    ("swirl_ring", swirl_ring, 6),
-    ("foam_ring", foam_ring, 6),
+    ("trail", trail, 8),
+    ("gust_line", gust_line, 4),
+    ("gust_ring", gust_ring, 7),
+    ("foam_ring", foam_ring, 8),
     ("droplet", droplet, 4),
-    ("puff", puff, 4),
+    ("puff", puff, 8),
 )
 
 
