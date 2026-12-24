@@ -19,8 +19,10 @@ should: building speed, holding altitude, and kicking up whatever's below you.
   Snowflakes. Sampled directly from whatever block is underfoot.
 - **Water spray** droplets arcing off your wingtips, foam rings spreading on the
   surface, mist hanging behind you. Scales with speed and proximity.
-- **Trails** two thin lines off every glider's wingtips, yours included. They curl
-  gently, break up, and last exactly as long as others can ride your wake.
+- **Trails** pixelated pieces that pop out behind every glider's wingtips, yours
+  included, then curl and crumble. They follow the real wings, so they draw
+  together as the elytra folds in a dive and spread again as you level out.
+- **Slipstream rings** circles along the wake you are riding.
 - **Sound** a wind layer that swells and rises in pitch as you skim, a wet wake
   over water, and the actual step sound of whatever block you're skimming.
   All vanilla sound events, so resource packs remap them for free.

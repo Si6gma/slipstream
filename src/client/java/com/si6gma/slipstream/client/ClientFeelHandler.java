@@ -45,11 +45,11 @@ public final class ClientFeelHandler {
   private static final RandomSource RANDOM = RandomSource.create();
   private static final double DRAFT_ENTRY_THRESHOLD = 0.25;
 
-  /** Ticks of flight ahead that your own spray and dust appear in first person. */
-  private static final double FIRST_PERSON_LEAD_TICKS = 6.0;
-
-  /** The same in third person, where it should still look like it comes from you. */
-  private static final double THIRD_PERSON_LEAD_TICKS = 2.0;
+  /**
+   * Ticks of flight ahead that your own spray and dust start. They appear a tick late, so without
+   * this they would always be behind you rather than under you.
+   */
+  private static final double OWN_LEAD_TICKS = 2.0;
 
   private static float fovKick;
   private static GroundEffectWindSound wind;
@@ -180,7 +180,7 @@ public final class ClientFeelHandler {
       }
       if (sink != null && RANDOM.nextDouble() < EmissionBudget.viewerShare(rank)) {
         boolean firstPerson = client.options.getCameraType().isFirstPerson();
-        Vec3 surfacePos = remote ? pos : inView(level, s, pos, firstPerson);
+        Vec3 surfacePos = remote ? pos : beneathOwnFlight(level, s, pos);
         GroundEffectParticles.emit(s, cfg, p.tickCount, RANDOM, surfacePos, sink);
         if (!remote && firstPerson && leavesWake) {
           DraftVisuals.drawSkimWind(level, local, s.proximity());
@@ -214,6 +214,8 @@ public final class ClientFeelHandler {
     boolean worthAnnouncing = drafting && draftedQuery.strength() > DRAFT_ENTRY_THRESHOLD;
 
     if (drafting && cfg.particlesEnabled && cfg.draftParticlesEnabled) {
+      DraftVisuals.drawRings(
+          level, cfg, WakeTrackers.client().trailFor(draftedLeader), local.tickCount);
       DraftVisuals.drawDraftStrength(level, local, draftedQuery);
     }
 
@@ -237,14 +239,9 @@ public final class ClientFeelHandler {
     wasDrafting = worthAnnouncing;
   }
 
-  /**
-   * Where to kick up your own spray and dust. At full speed the camera passes anything left under
-   * you within a few ticks, so it starts ahead, unless the surface up there is a different one.
-   */
-  private static Vec3 inView(
-      ClientLevel level, GroundEffectSample s, Vec3 pos, boolean firstPerson) {
-    double ticks = firstPerson ? FIRST_PERSON_LEAD_TICKS : THIRD_PERSON_LEAD_TICKS;
-    Vec3 ahead = pos.add(s.travelDir().scale(s.hSpeed() * ticks));
+  /** Where your own spray and dust start, unless the surface just ahead is a different one. */
+  private static Vec3 beneathOwnFlight(ClientLevel level, GroundEffectSample s, Vec3 pos) {
+    Vec3 ahead = pos.add(s.travelDir().scale(s.hSpeed() * OWN_LEAD_TICKS));
     BlockPos surface = BlockPos.containing(ahead.x, s.surfaceY() - 0.1, ahead.z);
     return level.getBlockState(surface).is(s.surfaceBlock().getBlock()) ? ahead : pos;
   }

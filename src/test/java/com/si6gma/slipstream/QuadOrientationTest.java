@@ -49,6 +49,22 @@ class QuadOrientationTest {
   }
 
   @Test
+  void across_facesTheViewerFromEitherEnd() {
+    Vector3f axis = new Vector3f(0, 0, 4);
+    assertClose(
+        new Vector3f(0, 0, 1), localZ(QuadOrientation.across(axis, new Vector3f(1, 1, 8))));
+    assertClose(
+        new Vector3f(0, 0, -1), localZ(QuadOrientation.across(axis, new Vector3f(1, 1, -8))));
+  }
+
+  @Test
+  void across_verticalAxis_isStillAValidRotation() {
+    Quaternionf q = QuadOrientation.across(new Vector3f(0, 1, 0), new Vector3f(0, 5, 0));
+    assertEquals(1.0f, q.lengthSquared(), TOLERANCE);
+    assertClose(new Vector3f(0, 1, 0), localZ(q));
+  }
+
+  @Test
   void flat_facesUp() {
     assertClose(new Vector3f(0, 1, 0), localZ(QuadOrientation.flat()));
   }

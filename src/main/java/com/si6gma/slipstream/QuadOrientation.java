@@ -33,6 +33,15 @@ public final class QuadOrientation {
     return fromAxes(x, y);
   }
 
+  /** Local z along the axis, flipped to whichever end the viewer is at. For hoops. */
+  public static Quaternionf across(Vector3fc axis, Vector3fc toCamera) {
+    if (axis.lengthSquared() < EPSILON * EPSILON) return new Quaternionf();
+    Vector3f z = new Vector3f(axis).normalize();
+    if (z.dot(toCamera) < 0.0f) z.negate();
+    Vector3f x = anyPerpendicular(z).normalize();
+    return fromAxes(x, new Vector3f(z).cross(x));
+  }
+
   /** Lying flat, face up. */
   public static Quaternionf flat() {
     return new Quaternionf().rotationX((float) (-Math.PI / 2.0));

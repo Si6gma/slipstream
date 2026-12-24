@@ -32,6 +32,9 @@ public class AirflowParticle extends SingleQuadParticle {
 
   private static final float NEAR_FULL = 1.0f;
 
+  /** Hoops are flown through and span the view, so they go sooner. */
+  private static final float HOOP_NEAR_SCALE = 3.0f;
+
   /** How far below a puff of dust to look for the block it came from. */
   private static final double DUST_PROBE_DEPTH = 0.6;
 
@@ -42,6 +45,7 @@ public class AirflowParticle extends SingleQuadParticle {
 
   private final SpriteSet sprites;
   private final AirflowStyle style;
+  private final Vector3f axis;
   private final float sizeScale;
   private final double spawnY;
 
@@ -60,6 +64,7 @@ public class AirflowParticle extends SingleQuadParticle {
     super(level, x, y, z, sprites.first());
     this.sprites = sprites;
     this.style = style;
+    this.axis = new Vector3f((float) vx, (float) vy, (float) vz);
     this.xd = vx * style.motion();
     this.yd = vy * style.motion();
     this.zd = vz * style.motion();
@@ -69,7 +74,8 @@ public class AirflowParticle extends SingleQuadParticle {
     this.spawnY = y;
     this.lifetime = style.life() + random.nextInt(style.lifeSpread());
     this.sizeScale = 0.85f + random.nextFloat() * 0.3f;
-    if (style.facing() == AirflowStyle.Facing.FLAT) {
+    if (style.facing() == AirflowStyle.Facing.FLAT
+        || style.facing() == AirflowStyle.Facing.ACROSS) {
       // Quarter turns only, so the pixels stay square to the world's own.
       this.roll = random.nextInt(4) * Mth.HALF_PI;
     }
@@ -111,13 +117,16 @@ public class AirflowParticle extends SingleQuadParticle {
 
   /** Hides quads the viewer is about to pass through, which would fill the screen for a frame. */
   private float nearFade(Vector3f toCamera) {
-    return Math.clamp((toCamera.length() - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
+    float distance = toCamera.length();
+    if (style.facing() == AirflowStyle.Facing.ACROSS) distance /= HOOP_NEAR_SCALE;
+    return Math.clamp((distance - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
   }
 
   private Quaternionf orientation(Vector3f toCamera) {
     return switch (style.facing()) {
       case ALONG ->
           QuadOrientation.along(new Vector3f((float) xd, (float) yd, (float) zd), toCamera);
+      case ACROSS -> QuadOrientation.across(axis, toCamera).rotateZ(roll);
       case FLAT, CAMERA -> QuadOrientation.flat().rotateZ(roll);
     };
   }

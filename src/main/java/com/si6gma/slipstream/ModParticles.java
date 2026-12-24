@@ -10,6 +10,7 @@ public class ModParticles {
 
   private static SimpleParticleType WAKE_TRAIL;
   private static SimpleParticleType DRAFT_ACTIVE;
+  private static SimpleParticleType WAKE_RING;
   private static SimpleParticleType WATER_SPRAY;
   private static SimpleParticleType WATER_RIPPLE;
   private static SimpleParticleType SPRAY_MIST;
@@ -23,6 +24,11 @@ public class ModParticles {
   /** A speed line streaming past while you draft. */
   public static SimpleParticleType draftActive() {
     return DRAFT_ACTIVE;
+  }
+
+  /** A hoop around the wake you are riding. The velocity arguments are the axis it faces along. */
+  public static SimpleParticleType wakeRing() {
+    return WAKE_RING;
   }
 
   /** A droplet thrown up from the water, which arcs and falls back. */
@@ -48,6 +54,7 @@ public class ModParticles {
   public static void register() {
     WAKE_TRAIL = register("wake_trail");
     DRAFT_ACTIVE = register("draft_active");
+    WAKE_RING = register("wake_ring");
     WATER_SPRAY = register("water_spray");
     WATER_RIPPLE = register("water_ripple");
     SPRAY_MIST = register("spray_mist");

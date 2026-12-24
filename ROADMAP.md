@@ -299,12 +299,12 @@ that lose pixels rather than fade, because that is how vanilla draws its own.
 The `Particle` constructor that takes a velocity scatters it at random, so this
 does not use it.
 
-Each glider has exactly two trails. `TrailPath` says where they run and
-`TrailParticle` draws them. They are the wake, so there is no second marker for it.
+Each glider has exactly two trails. `WingTips` works out where the elytra's tips
+are from vanilla's own wing animation, `TrailPath` curls the trails from there and
+`TrailParticle` draws them. Rings appear only along the wake you are riding.
 
 Particles are drawn by each client, never sent by a Fabric server. Your own spray
-and dust start a few ticks ahead of you, because at full speed the camera passes
-anything left underneath almost at once.
+and dust start two ticks ahead, which puts them under you once they appear.
 
 Looked at in a 26.4 client with a real player gliding over water, sand and grass,
 in first and third person. Not yet seen in two player flight or on Paper. Players

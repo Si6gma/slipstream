@@ -26,6 +26,7 @@ public class SlipstreamClient implements ClientModInitializer {
     ParticleProviderRegistry.getInstance()
         .register(ModParticles.wakeTrail(), TrailParticle.Factory::new);
     registerParticle(ModParticles.draftActive(), AirflowStyle.GUST_LINE);
+    registerParticle(ModParticles.wakeRing(), AirflowStyle.WAKE_RING);
     registerParticle(ModParticles.waterSpray(), AirflowStyle.WATER_SPRAY);
     registerParticle(ModParticles.waterRipple(), AirflowStyle.WATER_RIPPLE);
     registerParticle(ModParticles.sprayMist(), AirflowStyle.SPRAY_MIST);

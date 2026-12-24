@@ -34,6 +34,8 @@ public record AirflowStyle(
     CAMERA,
     /** Stretched along the velocity. */
     ALONG,
+    /** Square on to the spawn velocity, like a hoop you fly through. */
+    ACROSS,
     /** Lying on the surface, square to the block grid. */
     FLAT
   }
@@ -57,6 +59,11 @@ public record AirflowStyle(
   public static final AirflowStyle GUST_LINE =
       new AirflowStyle(
           Facing.ALONG, Sprites.FRAMES, Tint.NONE, 0.7f, 0.7f, 6, 4, 1.0f, 0.0f, 0.98f, true);
+
+  /** Hoops around the wake you are riding. */
+  public static final AirflowStyle WAKE_RING =
+      new AirflowStyle(
+          Facing.ACROSS, Sprites.FRAMES, Tint.NONE, 1.2f, 1.6f, 11, 3, 0.0f, 0.0f, 1.0f, true);
 
   /** Droplets off the water. */
   public static final AirflowStyle WATER_SPRAY =

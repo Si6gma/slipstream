@@ -2,6 +2,7 @@ package com.si6gma.slipstream.client.particle;
 
 import com.si6gma.slipstream.QuadOrientation;
 import com.si6gma.slipstream.TrailPath;
+import com.si6gma.slipstream.WingTips;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -13,16 +14,18 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * One tick's length of a wingtip trail. For its first tick it stretches to keep hold of the moving
- * glider, so there is never a gap behind the wings. After that it only curls: see {@link TrailPath}.
+ * One piece of a wingtip trail, covering a tick of flight. Pieces pop into being behind the wings one
+ * after another, then curl and crumble where they are: see {@link TrailPath}.
  */
 public class TrailParticle extends SingleQuadParticle {
 
   /** Longest length still drawn. Beyond it the glider teleported. */
   private static final double MAX_LENGTH = 8.0;
+
+  /** Pieces show up a tick after they are laid, so they start a little ahead to stay near the wings. */
+  private static final double LEAD_TICKS = 0.25;
 
   /** Blocks from the eye at which a trail is gone, and at which it is fully there again. */
   private static final float NEAR_GONE = 0.4f;
@@ -30,13 +33,11 @@ public class TrailParticle extends SingleQuadParticle {
   private static final float NEAR_FULL = 1.0f;
 
   private final SpriteSet sprites;
-  private Player glider;
-  private int side;
+  private Vec3 heading = Vec3.ZERO;
   private Vec3 from = Vec3.ZERO;
-  private Vec3 fromHeading = Vec3.ZERO;
-
-  /** Where the glider got to by the end of this length, or null while it is still being flown. */
-  @Nullable private Vec3 to;
+  private Vec3 fromOther = Vec3.ZERO;
+  private Vec3 to = Vec3.ZERO;
+  private Vec3 toOther = Vec3.ZERO;
 
   protected TrailParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
     super(level, x, y, z, sprites.first());
@@ -46,36 +47,32 @@ public class TrailParticle extends SingleQuadParticle {
   }
 
   /**
-   * Starts this length at a glider's wingtip.
+   * Lays this piece along the stretch one of a glider's wingtips covered in the tick just gone.
    *
-   * @param side 1 for the right wing, -1 for the left
    * @param life ticks until it is gone
    */
-  public void follow(Player glider, int side, int life) {
-    this.glider = glider;
-    this.side = side;
-    this.from = glider.position();
-    this.fromHeading = lastStep(glider);
+  public void lay(Player glider, boolean rightWing, int life) {
+    Vec3 before = new Vec3(glider.xo, glider.yo, glider.zo);
+    Vec3 step = glider.position().subtract(before);
+    double length = step.length();
+    if (length < 1.0e-3 || length > MAX_LENGTH) {
+      remove();
+      return;
+    }
+    WingTips old = WingTips.of(glider, 0.0f);
+    WingTips now = WingTips.of(glider, 1.0f);
+    Vec3 start = before.add(step.scale(LEAD_TICKS));
+    Vec3 end = start.add(step);
+    this.heading = step;
+    this.from = start.add(rightWing ? old.right() : old.left());
+    this.fromOther = start.add(rightWing ? old.left() : old.right());
+    this.to = end.add(rightWing ? now.right() : now.left());
+    this.toOther = end.add(rightWing ? now.left() : now.right());
     this.lifetime = life;
-  }
-
-  /** How far this entity moved in the tick just gone. */
-  private static Vec3 lastStep(Player glider) {
-    return glider.position().subtract(glider.xo, glider.yo, glider.zo);
   }
 
   @Override
   public void tick() {
-    if (to == null) {
-      // Entities tick before particles, so the glider is already a tick past the end of this one.
-      to = new Vec3(glider.xo, glider.yo, glider.zo);
-      glider = null;
-      double length = to.distanceTo(from);
-      if (length < 1.0e-3 || length > MAX_LENGTH) {
-        remove();
-        return;
-      }
-    }
     if (age++ >= lifetime) {
       remove();
       return;
@@ -85,13 +82,9 @@ public class TrailParticle extends SingleQuadParticle {
 
   @Override
   public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
-    Vec3 head = to != null ? to : glider.getPosition(partialTick);
-    Vec3 headHeading = to != null ? to.subtract(from) : lastStep(glider);
-    if (headHeading.lengthSqr() > MAX_LENGTH * MAX_LENGTH) return;
-
-    double fromAge = age + partialTick;
-    Vec3 start = TrailPath.point(from, fromHeading, side, fromAge);
-    Vec3 end = TrailPath.point(head, headHeading, side, fromAge - 1.0);
+    double toAge = age + partialTick;
+    Vec3 start = TrailPath.point(from, fromOther, heading, toAge + 1.0);
+    Vec3 end = TrailPath.point(to, toOther, heading, toAge);
     Vec3 span = end.subtract(start);
     Vec3 middle = start.add(span.scale(0.5));
     // The base class lights and culls by position.
@@ -100,7 +93,7 @@ public class TrailParticle extends SingleQuadParticle {
     this.z = middle.z;
 
     Vec3 eye = camera.position();
-    double along = span.lengthSqr() < 1.0e-8 ? 0.0 : eye.subtract(start).dot(span) / span.lengthSqr();
+    double along = eye.subtract(start).dot(span) / span.lengthSqr();
     double distance = eye.distanceTo(start.add(span.scale(Math.clamp(along, 0.0, 1.0))));
     this.alpha = Math.clamp((float) (distance - NEAR_GONE) / (NEAR_FULL - NEAR_GONE), 0.0f, 1.0f);
     this.quadSize = (float) span.length() / 2.0f;
@@ -120,7 +113,7 @@ public class TrailParticle extends SingleQuadParticle {
     return Layer.TRANSLUCENT;
   }
 
-  /** Makes trails that are not attached to anyone yet: call {@link #follow} on the result. */
+  /** Makes trails that are not laid anywhere yet: call {@link #lay} on the result. */
   public record Factory(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
 
     @Override
