@@ -8,18 +8,14 @@ import com.si6gma.slipstream.LocalDraftState;
 import com.si6gma.slipstream.LocalGroundEffectState;
 import com.si6gma.slipstream.LocalParticleSink;
 import com.si6gma.slipstream.MixinHealth;
-import com.si6gma.slipstream.ModParticles;
 import com.si6gma.slipstream.EmissionBudget;
 import com.si6gma.slipstream.Slipstream;
 import com.si6gma.slipstream.SlipstreamConfig;
-import com.si6gma.slipstream.WakeHue;
 import com.si6gma.slipstream.draft.CameraAssistMath;
 import com.si6gma.slipstream.draft.DraftQuery;
 import com.si6gma.slipstream.draft.DraftingMath;
 import com.si6gma.slipstream.draft.DraftScan;
-import com.si6gma.slipstream.draft.WakeSample;
 import com.si6gma.slipstream.draft.WakeTrackers;
-import com.si6gma.slipstream.draft.WakeTrail;
 import com.si6gma.slipstream.network.ServerConfigOverride;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -201,8 +197,9 @@ public final class ClientFeelHandler {
     boolean worthAnnouncing = drafting && draftedQuery.strength() > DRAFT_ENTRY_THRESHOLD;
 
     if (cfg.particlesEnabled && cfg.draftParticlesEnabled) {
-      drawWakes(level, cfg, local.tickCount, drafting ? draftedLeader : null, local.getUUID());
-      if (drafting) drawDraftStrength(level, local, draftedQuery);
+      DraftVisuals.drawWakes(
+          level, cfg, WakeTrackers.client(), local.tickCount, draftedLeader, local.getUUID());
+      if (drafting) DraftVisuals.drawDraftStrength(level, local, draftedQuery);
     }
 
     if (drafting) {
@@ -240,55 +237,6 @@ public final class ClientFeelHandler {
       if (p.getUUID().equals(id)) return p.getName().getString();
     }
     return null;
-  }
-
-  /**
-   * Draws every tracked wake. The one the local player is currently riding is drawn at full
-   * density with no thinning, so entering and leaving a slipstream is unmistakable and the centre
-   * line is visible to steer along. Every other wake stays sparse.
-   *
-   * @param draftedLeader the player whose wake the local player is drafting, or null for none
-   */
-  private static void drawWakes(
-      ClientLevel level, SlipstreamConfig cfg, int now, UUID draftedLeader, UUID self) {
-    var idleLook = ModParticles.wakeTrail();
-    var riddenLook = ModParticles.draftActive();
-    if (idleLook == null || riddenLook == null) return;
-    double lifetimeSeconds = cfg.wakeLifetimeTicks / 20.0;
-    if (lifetimeSeconds <= 0.0) return;
-    for (UUID id : WakeTrackers.client().ids()) {
-      // Never draw our own wake. It sits directly behind the camera and reads as exhaust smoke
-      // trailing a solo flight, which is the opposite of the cue it was meant to be. Your own
-      // vortices already come from the ground effect particles.
-      if (id.equals(self)) continue;
-      WakeTrail trail = WakeTrackers.client().trailFor(id);
-      boolean riding = id.equals(draftedLeader);
-      // Every third sample keeps an idle wake readable without flooding the particle budget. The
-      // wake being ridden uses every sample, which is the difference you actually notice.
-      int step = riding ? 1 : 3;
-      double floor = riding ? 0.05 : 0.15;
-      for (int i = 0; i < trail.size(); i += step) {
-        WakeSample s = trail.sampleAt(i);
-        double fade = 1.0 - Math.min(1.0, ((now - s.tick()) / 20.0) / lifetimeSeconds);
-        if (fade <= floor) continue;
-        // Drawing sparsely rather than faintly: an old wake thins instead of dimming. The ridden
-        // wake skips that thinning entirely so it reads as solid for as long as it is usable.
-        if (!riding && RANDOM.nextFloat() > fade) continue;
-        // The wake you are riding keeps its own bright look, because telling "the one I am in"
-        // from "everyone else's" matters more than whose it is. Every other wake is tinted by its
-        // owner, so overlapping trails in a pack stay distinguishable. The tint travels in the
-        // velocity arguments, which a wake never uses: see WingVortexParticle.Style.
-        float[] tint = riding ? null : WakeHue.rgbFor(id);
-        level.addParticle(
-            riding ? riddenLook : idleLook,
-            s.position().x,
-            s.position().y,
-            s.position().z,
-            tint == null ? 0 : tint[0],
-            tint == null ? 0 : tint[1],
-            tint == null ? 0 : tint[2]);
-      }
-    }
   }
 
   /**
@@ -367,52 +315,6 @@ public final class ClientFeelHandler {
     assistedYaw = Float.NaN;
     assistedPitch = Float.NaN;
     assistAuthority = 1.0;
-  }
-
-  /**
-   * Continuous feedback that the local player is drafting and how hard. Particles stream past the
-   * player at a density set by draft strength, and when off the centre line a short arc of
-   * particles points at it, so the correction to make is obvious rather than guessed.
-   */
-  private static void drawDraftStrength(ClientLevel level, LocalPlayer local, DraftQuery query) {
-    var vortex = ModParticles.draftActive();
-    if (vortex == null) return;
-    double strength = query.strength();
-    if (strength <= 0.0) return;
-
-    Vec3 velocity = local.getDeltaMovement();
-    int count = (int) Math.ceil(strength * 4.0);
-    for (int i = 0; i < count; i++) {
-      double side = (RANDOM.nextDouble() - 0.5) * 1.6;
-      double vertical = (RANDOM.nextDouble() - 0.5) * 1.0;
-      double ahead = 1.0 + RANDOM.nextDouble() * 2.0;
-      // Spawned ahead and swept backwards, so they read as air moving past rather than exhaust.
-      level.addParticle(
-          vortex,
-          local.getX() + velocity.x * ahead + side,
-          local.getY() + 0.4 + vertical,
-          local.getZ() + velocity.z * ahead + side,
-          -velocity.x * 0.3,
-          0.0,
-          -velocity.z * 0.3);
-    }
-
-    // Off the centre line by enough to matter: show which way it is.
-    double offset = query.lateralOffset();
-    if (offset > 0.4) {
-      Vec3 toCentre = query.toCentre();
-      for (int i = 1; i <= 2; i++) {
-        double along = offset * (i / 3.0);
-        level.addParticle(
-            vortex,
-            local.getX() + toCentre.x * along,
-            local.getY() + 0.4 + toCentre.y * along,
-            local.getZ() + toCentre.z * along,
-            0,
-            0,
-            0);
-      }
-    }
   }
 
   private static void playSurfaceSounds(

@@ -123,10 +123,20 @@ class GroundEffectParticlesTest {
   @Test
   void water_emitsSprayWakeAndContactButNoDust() {
     RecordingSink sink = run(water(1.0, 1.5), new SlipstreamConfig());
-    assertTrue(sink.count(ParticleTypes.SPLASH) > 0, "spray and wake use SPLASH");
+    assertTrue(sink.count(ModParticles.waterSpray()) > 0, "spray and wake use droplets");
     assertTrue(sink.bursts.contains(ParticleTypes.SPLASH), "contact burst uses SPLASH");
     assertEquals(0, sink.countType(ParticleTypes.BLOCK), "no dust over water");
-    assertEquals(0, sink.count(ParticleTypes.POOF), "no puffs over water");
+    assertEquals(0, sink.count(ModParticles.surfaceDust()), "no puffs over water");
+  }
+
+  @Test
+  void water_laysRipplesOnTheSurface() {
+    RecordingSink sink = run(water(1.0, 1.5), new SlipstreamConfig());
+    assertTrue(sink.count(ModParticles.waterRipple()) > 0, "contact leaves foam rings");
+    for (int i = 0; i < sink.singles.size(); i++) {
+      if (sink.singles.get(i) != ModParticles.waterRipple()) continue;
+      assertEquals(POS.y - 1.0, sink.singlePositions.get(i)[1], 0.05);
+    }
   }
 
   @Test
@@ -138,16 +148,16 @@ class GroundEffectParticlesTest {
     for (int tick = 0; tick < 30; tick++) {
       GroundEffectParticles.emit(s, cfg, tick, random, POS, sink);
     }
-    assertTrue(sink.count(ParticleTypes.FALLING_WATER) > 0, "mist emits over extended time");
+    assertTrue(sink.count(ModParticles.sprayMist()) > 0, "mist emits over extended time");
   }
 
   @Test
   void ground_emitsDustAndPuffsButNoWater() {
     RecordingSink sink = run(ground(1.0, 1.5), new SlipstreamConfig());
     assertTrue(sink.countType(ParticleTypes.BLOCK) > 0, "dust uses BLOCK");
-    assertTrue(sink.count(ParticleTypes.POOF) > 0, "close proximity puffs");
-    assertEquals(0, sink.count(ParticleTypes.SPLASH));
-    assertEquals(0, sink.count(ParticleTypes.FALLING_WATER));
+    assertTrue(sink.count(ModParticles.surfaceDust()) > 0, "close proximity puffs");
+    assertEquals(0, sink.count(ModParticles.waterSpray()));
+    assertEquals(0, sink.count(ModParticles.sprayMist()));
     assertTrue(sink.bursts.isEmpty(), "no contact bursts over ground");
   }
 
@@ -155,7 +165,7 @@ class GroundEffectParticlesTest {
   void ground_farAway_noPuffs() {
     // proximity at 15 blocks is well under the 0.3 puff threshold
     RecordingSink sink = run(ground(15.0, 1.5), new SlipstreamConfig());
-    assertEquals(0, sink.count(ParticleTypes.POOF));
+    assertEquals(0, sink.count(ModParticles.surfaceDust()));
     assertTrue(sink.countType(ParticleTypes.BLOCK) > 0, "dust still emits far away");
   }
 
@@ -179,6 +189,9 @@ class GroundEffectParticlesTest {
     assertEquals(POS.y + 0.3, tips.get(1)[1], 1e-9);
     assertEquals(POS.z - 1.2, tips.get(0)[2], 1e-9);
     assertEquals(POS.z + 1.2, tips.get(1)[2], 1e-9);
+    // DIR is +x at 1.5 blocks per tick, so each ribbon is centred two ticks of flight behind.
+    assertEquals(POS.x - 3.0, tips.get(0)[0], 1e-9);
+    assertEquals(POS.x - 3.0, tips.get(1)[0], 1e-9);
   }
 
   @Test
@@ -187,10 +200,9 @@ class GroundEffectParticlesTest {
     RecordingSink sink = new RecordingSink();
     GroundEffectParticles.emit(
         water(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, sink);
-    // spray: 8 per side capped (16), wake: 5 capped, so 21 splash singles total.
-    assertEquals(21, sink.count(ParticleTypes.SPLASH), "splash singles capped at 16 + 5");
-    // Mist only spawns when random.nextInt(3) == 0; this seed does not roll it at tick 0.
-    assertEquals(0, sink.count(ParticleTypes.FALLING_WATER), "mist did not roll for this seed");
+    // spray: 8 per side capped (16), wake: 5 capped, so 21 droplets total.
+    assertEquals(21, sink.count(ModParticles.waterSpray()), "droplets capped at 16 + 5");
+    assertEquals(2, sink.count(ModParticles.sprayMist()), "one mist puff per wingtip");
     // contact burst at 0.5 blocks: waterProximity 0.9, so 2 + (int)(0.9 * 3) = 4 per side
     assertEquals(8, sink.burstParticles);
 
@@ -198,7 +210,7 @@ class GroundEffectParticlesTest {
     GroundEffectParticles.emit(
         ground(0.5, 20.0), new SlipstreamConfig(), 0, RandomSource.create(1L), POS, groundSink);
     assertEquals(4, groundSink.countType(ParticleTypes.BLOCK), "dust capped at 4");
-    assertEquals(2, groundSink.count(ParticleTypes.POOF), "puffs capped at 2");
+    assertEquals(3, groundSink.count(ModParticles.surfaceDust()), "puffs capped at 3");
   }
 
   @Test
@@ -225,7 +237,7 @@ class GroundEffectParticlesTest {
     // 6 blocks up over water: above the 5 block spray height, and the ground branch is skipped
     // because the surface is water, so nothing at all is emitted.
     RecordingSink sink = run(water(6.0, 1.5), new SlipstreamConfig());
-    assertEquals(0, sink.count(ParticleTypes.SPLASH));
+    assertEquals(0, sink.count(ModParticles.waterSpray()));
     assertEquals(0, sink.countType(ParticleTypes.BLOCK));
     assertFalse(sink.bursts.contains(ParticleTypes.SPLASH));
   }

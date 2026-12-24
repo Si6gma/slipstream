@@ -2,7 +2,8 @@ package com.si6gma.slipstream.client;
 
 import com.si6gma.slipstream.ModParticles;
 import com.si6gma.slipstream.Slipstream;
-import com.si6gma.slipstream.client.particle.WingVortexParticle;
+import com.si6gma.slipstream.client.particle.AirflowParticle;
+import com.si6gma.slipstream.client.particle.AirflowStyle;
 import com.si6gma.slipstream.network.HelloPayload;
 import com.si6gma.slipstream.network.ServerConfigOverride;
 import com.si6gma.slipstream.network.ServerConfigPayload;
@@ -14,22 +15,21 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.chat.Component;
 
 public class SlipstreamClient implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    ParticleProviderRegistry.getInstance()
-        .register(ModParticles.wingVortex(), WingVortexParticle.Factory::new);
-    ParticleProviderRegistry.getInstance()
-        .register(
-            ModParticles.wakeTrail(),
-            sprites -> new WingVortexParticle.Factory(sprites, WingVortexParticle.WAKE));
-    ParticleProviderRegistry.getInstance()
-        .register(
-            ModParticles.draftActive(),
-            sprites -> new WingVortexParticle.Factory(sprites, WingVortexParticle.DRAFT));
+    registerParticle(ModParticles.wingVortex(), AirflowStyle.WING_RIBBON);
+    registerParticle(ModParticles.wakeTrail(), AirflowStyle.WAKE_RIBBON);
+    registerParticle(ModParticles.draftActive(), AirflowStyle.SPEED_LINE);
+    registerParticle(ModParticles.wakeRing(), AirflowStyle.WAKE_RING);
+    registerParticle(ModParticles.waterSpray(), AirflowStyle.WATER_SPRAY);
+    registerParticle(ModParticles.waterRipple(), AirflowStyle.WATER_RIPPLE);
+    registerParticle(ModParticles.sprayMist(), AirflowStyle.SPRAY_MIST);
+    registerParticle(ModParticles.surfaceDust(), AirflowStyle.SURFACE_DUST);
 
     // Apply server config when received from either a Fabric server or the Paper
     // plugin.
@@ -92,6 +92,11 @@ public class SlipstreamClient implements ClientModInitializer {
                                               "Slipstream debug overlay " + (on ? "on" : "off")));
                                   return 1;
                                 }))));
+  }
+
+  private static void registerParticle(SimpleParticleType type, AirflowStyle style) {
+    ParticleProviderRegistry.getInstance()
+        .register(type, sprites -> new AirflowParticle.Factory(sprites, style));
   }
 
   /** Display only, sent alongside the protocol version so logs and messages name a version. */

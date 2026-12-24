@@ -59,10 +59,9 @@ Do not relitigate these without a reason.
 Items 4 to 16 are all addressed. Numbering is kept as it was so the cross
 references between items still mean something.
 
-Three carry a caveat in their own section, and they are the three worth reading
+Two carry a caveat in their own section, and they are the two worth reading
 before anything else: item 7 changes how Paper applies physics and has not been
-flown, item 11 closes two thirds of the mixin risk and names the third, and item
-16 ships sprites nobody has looked at.
+flown, and item 11 closes two thirds of the mixin risk and names the third.
 
 ### 4. Derive wake headings from leader position history (done)
 
@@ -311,25 +310,21 @@ alternative is redirecting the vanilla `hurtAndBreak` call inside
 `updateFallFlying`, which is precisely the fragile injection item 11 exists to
 reduce. Worth doing after item 11, not before it.
 
-### 16. Custom particle textures (done, unseen)
+### 16. Custom particle textures (done, seen)
 
-`tools/generate_particles.py` writes sixteen 16x16 sprites into
-`assets/slipstream/textures/particle/`: an expanding vortex ring over eight
-frames, a streak over four, a haze over four. Standard library only, no Pillow,
-and deterministic, so rerunning it leaves the tree unchanged.
+`tools/generate_particles.py` writes the sprites into
+`assets/slipstream/textures/particle/`. Standard library only and deterministic,
+so rerunning it leaves the tree unchanged. White RGB with the shape in alpha,
+which is what lets one sprite take any tint.
 
-All three are white RGB with the shape entirely in the alpha channel, which is
-what keeps per-role tinting working and what made item 13 possible at all: a
-sprite with colour baked in could only ever be darkened.
+`AirflowParticle` draws all of them and `AirflowStyle` holds the numbers to tune.
+Two vanilla traps it works around: the `Particle` constructor that takes a
+velocity scatters it at random, and the particle shader discards anything under
+10% alpha, so a faint particle is an invisible one.
 
-Wired up as `wing_vortex` to the ring, `wake_trail` to the haze, `draft_active`
-to the streak, still as sprite sequences so `setSpriteFromAge` keeps working.
-
-**Nobody has seen these.** The PNGs are verified to be valid RGBA and the ring
-is verified ring shaped by reading its alpha back, but whether they *look* right
-in a world is unknown. They are the most likely thing on this branch to need a
-second pass, and the generator is a few constants to adjust rather than a
-redraw.
+Looked at in a 26.4 client through staged screenshots, over water, sand and
+grass, by day and night. Not yet seen in real two player flight. The Paper plugin
+still sends vanilla particles.
 
 ## Build notes
 
@@ -364,8 +359,8 @@ What has **not** been tested:
   did: under item 7 the Paper plugin moves players itself with `setVelocity`,
   which is a different feel and a different anticheat story from the client
   applying it, and `server-authoritative` defaults to true.
-- The debug overlay and the new particle sprites have never been rendered. Both
-  compile and their data is verified, which is not the same thing.
+- The debug overlay has never been rendered. It compiles, which is not the same
+  thing.
 - The durability saving, which needs two players on a Paper server to observe.
 - The version handshake end to end against a genuinely mismatched client.
 - Behaviour with more than a couple of gliders, which is what item 8 addresses.

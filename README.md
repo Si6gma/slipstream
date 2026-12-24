@@ -17,10 +17,12 @@ should: building speed, holding altitude, and kicking up whatever's below you.
   out the moment you pitch up or dive, so you stay in control.
 - **Block accurate dust** flies over gravel? Gravel particles. Sand? Sand. Snow?
   Snowflakes. Sampled directly from whatever block is underfoot.
-- **Water spray** two arcing columns off your wingtips, a V-wake trailing
-  behind, fine mist ahead. Scales with speed and proximity.
-- **Wingtip vortices** custom semitransparent particles that spin and fade over
+- **Water spray** droplets arcing off your wingtips, foam rings spreading on the
+  surface, mist hanging behind you. Scales with speed and proximity.
+- **Wingtip vapour** two ribbons that trail your wings, then widen and fray over
   ~a second. Purely visual but they feel right.
+- **Visible wakes** every other glider leaves a twisting pair of ribbons in their
+  own colour, for exactly as long as the wake can be ridden.
 - **Sound** a wind layer that swells and rises in pitch as you skim, a wet wake
   over water, and the actual step sound of whatever block you're skimming.
   All vanilla sound events, so resource packs remap them for free.

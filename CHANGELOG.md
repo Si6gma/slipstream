@@ -67,6 +67,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   wake line better than a weaker one. Clients may still switch it off entirely
 - Drafting defaults retuned after in game testing: much stronger acceleration,
   the normal speed cap kept, and a firmer camera assist
+- Redrawn particles. Wingtips and wakes leave continuous ribbons along the flight
+  path, a ridden wake pulses with hoops toward its leader, drafting streams speed
+  lines past you, and water and ground skimming have their own droplets, foam,
+  mist and block tinted dust
 - Particle geometry moved out of the mixin into `GroundEffectParticles` behind
   a `ParticleSink`, with unit tests
 - `ServerConfigPayload` carries drafting settings. The client accepts a payload

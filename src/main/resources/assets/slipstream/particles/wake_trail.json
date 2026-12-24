@@ -1,8 +1,12 @@
 {
   "textures": [
-    "slipstream:haze_0",
-    "slipstream:haze_1",
-    "slipstream:haze_2",
-    "slipstream:haze_3"
+    "slipstream:ribbon_0",
+    "slipstream:ribbon_1",
+    "slipstream:ribbon_2",
+    "slipstream:ribbon_3",
+    "slipstream:ribbon_4",
+    "slipstream:ribbon_5",
+    "slipstream:ribbon_6",
+    "slipstream:ribbon_7"
   ]
 }
