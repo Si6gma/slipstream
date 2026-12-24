@@ -2,8 +2,6 @@ package com.si6gma.slipstream.client;
 
 import com.si6gma.slipstream.ModParticles;
 import com.si6gma.slipstream.Slipstream;
-import com.si6gma.slipstream.client.ghost.GhostCommands;
-import com.si6gma.slipstream.client.ghost.GhostRace;
 import com.si6gma.slipstream.client.particle.AirflowParticle;
 import com.si6gma.slipstream.client.particle.AirflowStyle;
 import com.si6gma.slipstream.client.particle.TrailParticle;
@@ -76,7 +74,6 @@ public class SlipstreamClient implements ClientModInitializer {
 
     ClientFeelHandler.register();
     SlipstreamDebugHud.register();
-    GhostRace.register();
 
     // A client command, not a server one: everything it reports is client state, so it has to
     // work on a vanilla server, which is exactly where "it doesn't work" gets reported from.
@@ -84,7 +81,6 @@ public class SlipstreamClient implements ClientModInitializer {
         (dispatcher, registryAccess) ->
             dispatcher.register(
                 ClientCommands.literal("slipstream")
-                    .then(GhostCommands.build())
                     .then(
                         ClientCommands.literal("debug")
                             .executes(

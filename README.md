@@ -39,26 +39,6 @@ should: building speed, holding altitude, and kicking up whatever's below you.
 
 ---
 
-## Ghost flights
-
-Race yourself, and draft yourself. Every glide is recorded, and any of them can be
-flown again by a see through ghost with its own trails and its own slipstream. Tuck
-in behind it, build speed, and pull out to pass. The gap shows live above the hotbar.
-
-| Command                          | What it does                                    |
-| -------------------------------- | ----------------------------------------------- |
-| `/slipstream ghost race`         | Race your last glide                            |
-| `/slipstream ghost save <name>`  | Keep your last glide, inside the world's folder |
-| `/slipstream ghost race <name>`  | Race a saved one                                |
-| `/slipstream ghost list`         | Show saved flights                              |
-| `/slipstream ghost stop`         | Send the ghost away                             |
-
-The ghost waits at its start and leaves when you take off within 32 blocks of it.
-Singleplayer only: its slipstream really speeds you up, which would be unfair on a
-server.
-
----
-
 ## Server requirement
 
 The speed boost only activates when the server has it installed too. This is
