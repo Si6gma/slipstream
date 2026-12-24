@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Ghost flights: every glide is recorded, and `/slipstream ghost` races one as a
+  see through ghost whose slipstream you can ride, with a live gap. Singleplayer
+  only
 - Wind rush sound layer that scales with ground effect proximity and speed and
   pitches up toward max speed
 - Positional water wake and block step skim sounds, for yourself and other
