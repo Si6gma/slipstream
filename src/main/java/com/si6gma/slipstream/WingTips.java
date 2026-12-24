@@ -33,14 +33,30 @@ public record WingTips(Vec3 left, Vec3 right) {
   /** Ticks vanilla takes to tip a player from upright to flat once they start gliding. */
   private static final double TIP_OVER_TICKS = 10.0;
 
-  public static WingTips of(Player glider, float partialTick) {
+  /**
+   * @param velocity how the glider is moving at that point in the tick
+   */
+  public static WingTips of(Player glider, Vec3 velocity, float partialTick) {
     double ticks = glider.getFallFlyingTicks() + partialTick;
     return of(
         glider.elytraAnimationState.getRotX(partialTick),
         glider.elytraAnimationState.getRotZ(partialTick),
         glider.getXRot(partialTick),
         Mth.rotLerp(partialTick, glider.yBodyRotO, glider.yBodyRot),
-        Math.min(1.0, ticks * ticks / (TIP_OVER_TICKS * TIP_OVER_TICKS)));
+        Math.min(1.0, ticks * ticks / (TIP_OVER_TICKS * TIP_OVER_TICKS)),
+        roll(velocity, glider.getViewVector(partialTick)));
+  }
+
+  /**
+   * Vanilla's bank into a turn, in radians: the horizontal angle between where a glider is going
+   * and where it is looking. Positive when turning right.
+   */
+  static double roll(Vec3 velocity, Vec3 view) {
+    Vec3 going = velocity.horizontal();
+    Vec3 looking = view.horizontal();
+    if (going.lengthSqr() < 1.0e-5 || looking.lengthSqr() < 1.0e-5) return 0.0;
+    double cos = Math.min(1.0, Math.abs(going.normalize().dot(looking.normalize())));
+    return Math.signum(going.x * looking.z - going.z * looking.x) * Math.acos(cos);
   }
 
   /**
@@ -49,25 +65,35 @@ public record WingTips(Vec3 left, Vec3 right) {
    * @param pitch look pitch in degrees, positive down
    * @param bodyYaw body yaw in degrees
    * @param flat 0 upright to 1 fully in the gliding pose
+   * @param roll bank in radians, see {@link #roll}
    */
-  static WingTips of(double wingX, double wingZ, double pitch, double bodyYaw, double flat) {
+  static WingTips of(
+      double wingX, double wingZ, double pitch, double bodyYaw, double flat, double roll) {
     // The tip in the model's own frame: out from the spine, down toward the feet, back.
     double down = WING_LENGTH * Math.cos(wingX);
     double out = HINGE_OUT - WING_WIDTH * Math.cos(wingZ) - down * Math.sin(wingZ);
     double below = -WING_WIDTH * Math.sin(wingZ) + down * Math.cos(wingZ);
     double behind = HINGE_BACK + WING_LENGTH * Math.sin(wingX);
 
-    // Then the gliding pose, which swings the whole body about the feet.
     double height = SHOULDER_HEIGHT - below;
     double lean = Math.toRadians(90.0 + pitch) * flat;
-    double forward = height * Math.sin(lean) - behind * Math.cos(lean);
-    double up = height * Math.cos(lean) + behind * Math.sin(lean);
+    return new WingTips(
+        place(-out, height, behind, roll, lean, bodyYaw),
+        place(out, height, behind, roll, lean, bodyYaw));
+  }
+
+  /** Takes a point on the upright model, in pixels, into the gliding pose, in blocks. */
+  private static Vec3 place(
+      double out, double height, double behind, double roll, double lean, double bodyYaw) {
+    // Banking turns the body about its own length, then leaning swings it flat about the feet.
+    double side = out * Math.cos(roll) + behind * Math.sin(roll);
+    double back = behind * Math.cos(roll) - out * Math.sin(roll);
+    double forward = height * Math.sin(lean) - back * Math.cos(lean);
+    double up = height * Math.cos(lean) + back * Math.sin(lean);
 
     double yaw = Math.toRadians(bodyYaw);
     Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
     Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-    Vec3 middle = ahead.scale(forward * PIXEL).add(0, up * PIXEL, 0);
-    Vec3 side = right.scale(out * PIXEL);
-    return new WingTips(middle.subtract(side), middle.add(side));
+    return ahead.scale(forward).add(right.scale(side)).add(0, up, 0).scale(PIXEL);
   }
 }

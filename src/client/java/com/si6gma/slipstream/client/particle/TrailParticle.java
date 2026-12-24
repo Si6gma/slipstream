@@ -4,6 +4,7 @@ import com.si6gma.slipstream.QuadOrientation;
 import com.si6gma.slipstream.TrailPath;
 import com.si6gma.slipstream.WingTips;
 import net.minecraft.client.Camera;
+import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
@@ -59,8 +60,10 @@ public class TrailParticle extends SingleQuadParticle {
       remove();
       return;
     }
-    WingTips old = WingTips.of(glider, 0.0f);
-    WingTips now = WingTips.of(glider, 1.0f);
+    Vec3 oldVelocity =
+        ((ClientAvatarEntity) glider).avatarState().deltaMovementOnPreviousTick();
+    WingTips old = WingTips.of(glider, oldVelocity, 0.0f);
+    WingTips now = WingTips.of(glider, glider.getDeltaMovement(), 1.0f);
     Vec3 start = before.add(step.scale(LEAD_TICKS));
     Vec3 end = start.add(step);
     this.heading = step;

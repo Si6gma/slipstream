@@ -21,7 +21,7 @@ should: building speed, holding altitude, and kicking up whatever's below you.
   surface, mist hanging behind you. Scales with speed and proximity.
 - **Trails** pixelated pieces that pop out behind every glider's wingtips, yours
   included, then curl and crumble. They follow the real wings, so they draw
-  together as the elytra folds in a dive and spread again as you level out.
+  together as the elytra folds in a dive and tilt with you in a hard turn.
 - **Slipstream rings** circles along the wake you are riding.
 - **Sound** a wind layer that swells and rises in pitch as you skim, a wet wake
   over water, and the actual step sound of whatever block you're skimming.

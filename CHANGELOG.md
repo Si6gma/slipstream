@@ -68,8 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the normal speed cap kept, and a firmer camera assist
 - One pair of trails per glider, the same for you and everyone else. It replaces
   the separate wing trails and wake spirals, and marks the wake others can ride.
-  Trails come off the elytra's real tips, which fold in as you dive. Fewer wind
-  lines too. Turning off other players' particles hides theirs
+  Trails come off the elytra's real tips, which fold in as you dive and
+  tilt as you bank. Fewer wind lines too. Turning off other players' particles hides theirs
 - Redrawn particles in the style of vanilla's: hard pixels in a few flat neutral
   shades that break apart instead of fading. No glow and no colour per player.
   Water takes the biome's colour, dust the ground's, and grass kicks up dirt
